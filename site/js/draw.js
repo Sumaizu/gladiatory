@@ -4,8 +4,8 @@ import { drawCrowd, paintArenaArt } from './arena.js';
 import { tierOf } from './gacha.js';
 import { GEM, GEM_CYCLE, GEM_W, GLARE_CYCLE, GLARE_SIZE, HEART_CYCLE, HEART_REDS, HEART_W, RAINBOW, RAINBOW_CYCLE,
   RAINBOW_W,
-  SNOW_CYCLE, STAR_COLORS, starOf } from './stars.js';
-import { LION, P, SPRITE, darker, lionSprite, gladiatorSprite, lookOf, lyingSprite, netHandSprite, netOverSprite, netSprite, sandSprite, shieldLookOf, shieldSprite, sodeSprite, weaponSprite } from './art.js';
+  SNOW, SNOW_BEAT, SNOW_CYCLE, STAR_COLORS, starOf } from './stars.js';
+import { LION, P, SPRITE, darker, lionSprite, gladiatorSprite, lookOf, lyingSprite, netHandSprite, netOverSprite, netSprite, sandSprite, shieldLookOf, shieldSprite, sodeSprite, strapSprite, weaponSprite } from './art.js';
 import { drawDummyArt, paintLudusArt } from './ludus.js';
 
 const FONT = '"Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif';
@@ -221,16 +221,18 @@ function drawArms(ctx, g, look, bob, drill = null) {
   const glove = (c) => (c === skinD ? look.handFar : look.handNear) || c;
   // у черепахи на обеих руках у запястья — светлые обмотки, наручи у плеча — только с доспехом от 3 редкости
   // у качка руки голые и с бицепсами, с доспехом от 3 редкости — наручи цвета брони на предплечьях
-  const arm = look.kind === 'jock' || look.kind === 'samurai' || look.kind === 'darklord'
-    ? (from, to, color) => limb(ctx, from, to, color, look.armUpper || null, look.armGuard, look.kind === 'jock')
+  const arm = look.kind === 'jock' || look.kind === 'samurai' || look.kind === 'darklord' || look.kind === 'gachi'
+    ? (from, to, color) => limb(ctx, from, to, color, look.armUpper || null, look.armGuard,
+      look.kind === 'jock' || look.kind === 'gachi')
     : (from, to, color, cover = null) => limb(ctx, from, to, color, look.wraps ? look.armGuard : cover, look.wraps);
   const length = g.swingMax || 0.3, phase = g.swing > 0 ? 1 - g.swing / length : 0;
   // наплечник самурая висит с ближнего плеча поверх руки, но под оружием: оружие и кисти, что его держат, —
   // поверх наплечника (front — что перерисовать сверху)
   let front = null;
   const sode = () => {
-    if (!look.sode) return;
-    ctx.drawImage(sodeSprite(look.sode), 13, 10);
+    if (look.kind === 'gachi') ctx.drawImage(strapSprite(look.body), 12, 9);
+    else if (!look.sode) return;
+    else ctx.drawImage(sodeSprite(look.sode), 13, 10);
     if (front) front();
   };
   ctx.save();
@@ -632,7 +634,7 @@ export function drawLabel(ctx, g, scene, highlight, mark = null) {
     ctx.strokeStyle = 'rgba(20,16,30,.85)';
     ctx.strokeText(g.name, cx, top + 1);
   }
-  if (star === 'rainbow' || star === 'gem' || star === 'glare' || star === 'heart') {
+  if (star === 'rainbow' || star === 'gem' || star === 'glare' || star === 'heart' || star === 'snow') {
     // подсветка — размытая копия ника под ним, каждая буква светится своим цветом
     ctx.save();
     ctx.filter = 'blur(1.2px)';
@@ -641,7 +643,7 @@ export function drawLabel(ctx, g, scene, highlight, mark = null) {
     ctx.restore();
   }
   ctx.fillText(g.name, cx, top + 1);
-  if (star === 'rainbow' || star === 'glare' || star === 'heart') drawGloss(ctx, g.name, cx, top + 1, GLOSS.rainbow);
+  if (star === 'rainbow' || star === 'glare' || star === 'heart' || star === 'snow') drawGloss(ctx, g.name, cx, top + 1, GLOSS.rainbow);
   if (star === 'gem') gemShine(ctx, g.name, cx, top + 1, x0, nameW);
   // красный череп (убил насмерть) — слева от плашки, огонёк (серия без падений) — справа
   if (!g.lion && g.skull > 0) drawSkull(ctx, left - 14, top - 11);
@@ -739,14 +741,15 @@ function starPaint(ctx, star, x, w, y) {
     return grad;
   }
   if (star === 'snow') {
-    // блик пробегает по нику раз в 6 секунд, остальное время ник просто голубой
+    // ледяной голубой, светлее к середине; сердцебиение — две вспышки яркости и пауза
     const t = (now % SNOW_CYCLE) / SNOW_CYCLE;
-    if (t < 0.7) return STAR_COLORS.snow;
-    const at = x - 20 + (w + 40) * ((t - 0.7) / 0.3);
-    const grad = ctx.createLinearGradient(at - 14, 0, at + 14, 0);
-    grad.addColorStop(0, STAR_COLORS.snow);
-    grad.addColorStop(0.5, '#ffffff');
-    grad.addColorStop(1, STAR_COLORS.snow);
+    let i = 1;
+    while (i < SNOW_BEAT.length - 1 && SNOW_BEAT[i][0] < t) i++;
+    const [t0, a] = SNOW_BEAT[i - 1], [t1, b] = SNOW_BEAT[i], k = a + (b - a) * Math.min(1, (t - t0) / (t1 - t0));
+    const grad = ctx.createLinearGradient(x, 0, x + w, 0);
+    grad.addColorStop(0, darker(SNOW[0], k));
+    grad.addColorStop(0.5, darker(SNOW[1], k));
+    grad.addColorStop(1, darker(SNOW[0], k));
     return grad;
   }
   if (star === 'heart') {

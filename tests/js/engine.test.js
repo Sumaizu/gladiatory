@@ -4,7 +4,7 @@ import { clean, fromQuery, toQuery } from '../../site/js/config.js';
 import { AGI_CAP, WEAPON_TYPES, CRIT_KILL, BLEED, dodgeOf, HP_PER_VIT, RUN_PER_AGI, runOf, TEAMS, DUEL, HIT_REWARD, KILL_REWARD, SKULL, FLAME, DEATHMATCH, EVENTS, paragonFlag, WEAPON_MULT, forceOf, weaponMult, PIT, POINTS_PER_LEVEL, PARAGON, NET, SAND, SHIELD, SPEAR, armorOf, ratingOf, attackEvery, critOf, damageOf, reachOf, REWARD, START_COINS, START_POINTS, deathChance, maxHp,
   xpNeed } from '../../site/js/balance.js';
 import { starOf } from '../../site/js/stars.js';
-import { AFK_ROUNDS, END_DELAY, Game, MIN_FIGHTERS, RESULTS_TIME, Roster, SKIN_WEAPONS, newGladiator, plural, readableColor } from '../../site/js/engine.js';
+import { AFK_ROUNDS, END_DELAY, Game, MIN_FIGHTERS, RESULTS_TIME, ANTHEMS, Roster, SKIN_WEAPONS, newGladiator, plural, readableColor } from '../../site/js/engine.js';
 import { PLACES, POST_SPOTS, WARM_SPOTS, inArena } from '../../site/js/places.js';
 import { DIVINE, OUTCOMES, PRICE, RARITIES, REFORGE, SHARPEN, TYPES, cleanItem, forgeSpin, rarityOf, sharpChance, SHOW_TIME, SPIN_TIME,
   spin } from '../../site/js/gacha.js';
@@ -2124,6 +2124,44 @@ test('перековка: «реролл» за 300 — другой вид, т�
   ok(a.weapon.type !== 'sword' && TYPES.includes(a.weapon.type), a.weapon.type);
   eq([a.weapon.rarity, a.weapon.sharp, a.coins, a.place], ['epic', 0, 10, 'train']);
   for (let i = 0; i < 300; i++) ok(forgeSpin(Math.random, 'axe') !== 'axe');
+});
+
+test('победная музыка скина: один на арене с огоньком — раз на огонёк, бой ждёт её конца; триумф парагона — всегда', () => {
+  const g = game({ settings: { death: 0 } });
+  const [h, b] = join(g, 'higashi_vo', 'B');
+  // эта победа зажигает огонёк — музыка, победитель ликует, итоги — после неё
+  h.streak = FLAME.streak - 1;
+  g.next();
+  b.fate = 'down';
+  g._checkEnd();
+  eq(g.events.filter((e) => e.type === 'anthem').map((e) => e.kind), ['gachi']);
+  ok(g.endIn >= ANTHEMS.gachi && h.triumph && h.anthem);
+  fight(g);
+  eq([h.streak, h.anthem], [FLAME.streak, true]);
+  // с тем же огоньком — уже не играет; парагон, выстоявший против всех, — играет всегда
+  const before = g.events.filter((e) => e.type === 'anthem').length;
+  g._anthem([h], null);
+  eq(g.events.filter((e) => e.type === 'anthem').length, before);
+  g._anthem([h], h);
+  eq(g.events.filter((e) => e.type === 'anthem').length, before + 1);
+  // огонёк погас — флаг снят, с новым огоньком снова сыграет
+  const k = game({ settings: { death: 0 } });
+  const [x, y] = join(k, 'higashi_vo', 'Y');
+  Object.assign(x, { streak: FLAME.streak + 2, anthem: true });
+  k.next();
+  x.fate = 'down';
+  k._checkEnd();
+  eq(k.events.filter((e) => e.type === 'anthem').length, 0);
+  fight(k);
+  eq([x.streak, x.anthem], [0, false]);
+  // у скинов без победной музыки — ничего
+  const m = game();
+  const [s1, s2] = join(m, 'Sumaizu', 'Z');
+  s1.streak = FLAME.streak;
+  m.next();
+  s2.fate = 'down';
+  m._checkEnd();
+  eq(m.events.filter((e) => e.type === 'anthem').length, 0);
 });
 
 test('личные скины: подобранное в бою чужое оружие не становится особым и возвращается хозяину прежним', () => {

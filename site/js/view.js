@@ -17,8 +17,10 @@ const PIXEL = 1;
 const BLOOD = ['#8f1414', '#a8191b', '#6e0d0f', '#c22a22'];
 const SAND_COLORS = ['#fff6d8', '#f3e2b3', '#d6b46e', '#a8804a', '#7a5a30'];
 // у каждого оружия свой звук удара; тяжёлое при промахе гудит ниже
-const JOIN_SOUND = { jock: 'welcome', samurai: 'kabuki', darklord: 'darkjoin' };
-const CRIT_SOUND = { jock: 'ahhh', samurai: 'katana', darklord: 'saber' };
+// звуки личных скинов (их не больше трёх): вход в игру, крит особым оружием, победная музыка
+const JOIN_SOUND = { jock: 'welcome', samurai: 'kabuki', darklord: 'darkjoin', gachi: 'gachijoin' };
+const VICTORY_SOUND = { gachi: 'gachiwin' };
+const CRIT_SOUND = { jock: 'ahhh', samurai: 'katana', darklord: 'saber', gachi: 'gachicrit' };
 const HIT_SOUND = { fists: 'punch', sword: 'hit', greatsword: 'cleave', axe: 'chop', hammer: 'smash', spear: 'stab',
   trident: 'pierce', claws: 'maul', rapier: 'stab' };
 const HEAVY = new Set(['greatsword', 'axe', 'hammer']);
@@ -491,6 +493,9 @@ export class View {
     } else if (e.type === 'triumph') {
       this.roar = 1;
       this._triumph(game, e);
+    } else if (e.type === 'anthem') {
+      this.roar = 1;
+      if (VICTORY_SOUND[e.kind]) sound(VICTORY_SOUND[e.kind]);
     } else if (e.type === 'challenge') {
       sound(e.answer === 'yes' ? 'horn' : e.answer === 'no' ? 'boo' : 'crack');
     } else if (e.type === 'disarm') {
@@ -574,8 +579,9 @@ export class View {
     this._bannerOff = setTimeout(() => {
       box.hidden = true;
     }, 3000);
+    // у личного скина с победной музыкой вместо фанфар играет она (событие anthem)
     if (!this.quiet) {
-      play('fanfare');
+      if (!VICTORY_SOUND[OWN_SKINS[e.login]]) play('fanfare');
       play('cheer');
     }
     const colors = ['#ff5a4f', '#ffd34d', '#5aa8ff', '#7ee08a', '#ff8fc8', '#ffffff', '#c58cff'];

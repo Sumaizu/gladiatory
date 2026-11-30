@@ -144,13 +144,22 @@ export const HELMETS = ['murmillo', 'thraex', 'secutor', 'hoplo', 'bare'];
 export const SPRITE = { w: 24, h: 40, x: 12, foot: 39, hand: [6, 19] };
 
 // личные скины зрителей — навсегда за логином: форма фигурки и движения те же, другой только рисунок
-export const OWN_SKINS = { nord2673: 'turtle', promiskuitet86: 'jock', sumaizu: 'samurai', sulffur_: 'darklord' };
+export const OWN_SKINS = { nord2673: 'turtle', promiskuitet86: 'jock', sumaizu: 'samurai', sulffur_: 'darklord', higashi_vo: 'gachi' };
 // черепаха: зелёная кожа, красная повязка на глазах с хвостами, панцирь за спиной, на груди пластрон, обмотки на руках
 const TURTLE = { skin: '#6f9a3c', mask: '#e0262a', maskL: '#ff5a4a', maskD: '#97161a', eye: '#f6f2e8',
   shell: '#7a6434', shellD: '#4b3b1c', shellL: '#a88c4e', rim: '#c9a964', plastron: '#d4ab5e', plastronD: '#a07c3a',
   wraps: '#d9cfb4', leather: '#6e4c30', leatherD: '#4e3420' };
 // качок: загорелый, лысый с бликом на макушке, щетина, рельеф груди и пресса, бицепсы, трусы-боксеры. Доспех не
 // прячет тело: вместо кирасы — перевязь, наплечник и наручи; шлем — только обруч, лысину видно всегда
+// кожаный качок: длинные белые волосы, голый рельефный торс в портупее (чёрные ремни крест-накрест с кольцом на
+// груди, ошейник с заклёпками), длинный чёрный распахнутый плащ с высоким воротом, чёрные перьевые наплечники,
+// красные штаны в чёрную полосу, чёрные перчатки и сапоги. Доспех по слотам — кожаный, детали цвета редкости:
+// шлем — кожаная фуражка, доспех — кольца и пряжки портупеи, с 2 — наплечные ремни, с 3 — шипастые наплечник и
+// браслеты; поножи — лампасы и наколенники; обувь — высокие сапоги. Оружие: молот — штанга
+const GACHI = { skin: '#e2ae88', hair: '#e8b53a', hairD: '#b07f22', hairL: '#ffdf7a', leather: '#1c1a1f',
+  leatherD: '#0f0e11', leatherL: '#3a3640', silver: '#c9ccd2', silverD: '#8a8e96', eye: '#3a4a5a', glove: '#1c1a1f',
+  pants: '#b3202a', pantsD: '#7a141c', coat: '#17161b', coatL: '#2e2c35', feather: '#0e0d11', featherL: '#3b3845' };
+const gachiTone = (tier) => mix(METALS[Math.max(1, tier)], '#ffffff', tier >= 6 ? 0.1 : 0.2);
 // тёмный лорд: без доспехов — джедай в тёмном (каштановые волосы до плеч, тёмно-коричневая туника с кожаным запахом,
 // бордовые штаны, чёрная перчатка на правой руке). Каждая часть доспеха переодевает свою часть фигуры в чёрное облачение
 // тёмного лорда: шлем-купол с маской, стёганый костюм с пультом на груди, наплечники и плащ, чёрные штаны, глянцевые
@@ -183,22 +192,22 @@ export function lookOf(g, seed) {
   const gear = g.gear || {};
   const head = tierOf(gear.head);
   const kind = OWN_SKINS[g.login] || null, turtle = kind === 'turtle', jock = kind === 'jock', samurai = kind === 'samurai';
-  const darklord = kind === 'darklord', suit = darklord && tierOf(gear.body) > 0;
+  const darklord = kind === 'darklord', suit = darklord && tierOf(gear.body) > 0, gachi = kind === 'gachi';
   return {
     kind,
     color: muted(g.color), head, body: tierOf(gear.body), legs: tierOf(gear.legs), feet: tierOf(gear.feet),
     helmet: head ? style : 'bare',
-    skin: turtle ? TURTLE.skin : jock ? JOCK.skin : samurai ? SAMURAI.skin : darklord ? DARK.skin : SKINS[(seed >>> 3) % SKINS.length],
-    hair: darklord ? DARK.hair : HAIR[(seed >>> 6) % HAIR.length],
+    skin: turtle ? TURTLE.skin : jock ? JOCK.skin : samurai ? SAMURAI.skin : darklord ? DARK.skin : gachi ? GACHI.skin : SKINS[(seed >>> 3) % SKINS.length],
+    hair: darklord ? DARK.hair : gachi ? GACHI.hair : HAIR[(seed >>> 6) % HAIR.length],
     // у черепахи щит — панцирь: взяла в руку — со спины он снимается
     shield: !shieldUp(g) ? 'none' : turtle ? 'shell' : SHIELD_SHAPES[(seed >>> 11) % SHIELD_SHAPES.length],
     wraps: turtle ? TURTLE.wraps : null,
     // руки другого цвета, чем лицо: рукава туники или костюма, перчатки (правая у тёмного лорда — всегда чёрная)
     arm: darklord ? (suit ? DARK.suit : DARK.robe) : null,
-    handFar: darklord ? DARK.glove : null,
-    handNear: darklord ? (suit ? DARK.glove : DARK.skin) : null,
+    handFar: darklord ? DARK.glove : gachi ? GACHI.glove : null,
+    handNear: darklord ? (suit ? DARK.glove : DARK.skin) : gachi ? GACHI.glove : null,
     // у черепахи доспех от 3 редкости — ещё и наручи на плечах цвета брони
-    armGuard: (turtle || jock) && tierOf(gear.body) >= 3 || samurai && tierOf(gear.body) >= 1 ? METALS[tierOf(gear.body)] : null,
+    armGuard: (turtle || jock || gachi) && tierOf(gear.body) >= 3 || samurai && tierOf(gear.body) >= 1 ? METALS[tierOf(gear.body)] : null,
     // самурай: с 2 редкости доспеха — пластины и на плече (до локтя), и большой наплечник-соде поверх руки
     armUpper: samurai && tierOf(gear.body) >= 2 ? darker(METALS[tierOf(gear.body)], 0.68) : null,
     sode: samurai && tierOf(gear.body) >= 2 ? tierOf(gear.body) : 0,
@@ -231,9 +240,23 @@ function gladiatorArt(look, pose, dead) {
   const turtle = look.kind === 'turtle', T = TURTLE;
   const cloth = turtle ? T.leather : CLOTH, clothD = turtle ? T.leatherD : CLOTH_D;
   const jock = look.kind === 'jock', J = JOCK, samurai = look.kind === 'samurai', SM = SAMURAI;
-  const dl = look.kind === 'darklord', D = DARK;
-  // ноги тёмного лорда — в штанах: бордовых у джедая, чёрных с поножами
-  const lg = dl ? (look.legs ? D.suit : D.pants) : skin, lgD = dl ? darker(lg, 0.72) : skinD;
+  const dl = look.kind === 'darklord', D = DARK, gachi = look.kind === 'gachi', G = GACHI;
+  // ноги тёмного лорда — в штанах: бордовых у джедая, чёрных с поножами; у кожаного качка — чёрная кожа
+  const lg = dl ? (look.legs ? D.suit : D.pants) : gachi ? G.pants : skin;
+  const lgD = dl ? darker(lg, 0.72) : gachi ? G.pantsD : skinD;
+  if (gachi) {
+    // длинный чёрный плащ за спиной — до колен, книзу расходится; рисуется первым, ноги и тело поверх
+    const bottom = Math.min(39, 33 + (dy ? 3 : 0)), sway = pose === 'walk1' ? -1 : pose === 'walk2' ? 1 : 0;
+    for (let y = 10 + dy; y <= bottom; y++) {
+      const k = (y - 10 - dy) / Math.max(1, bottom - 10 - dy);
+      const x0 = Math.round(9 - k * 4 + (k > 0.5 ? sway : 0));
+      const trim = look.body ? gachiTone(look.body) : G.coatL;
+      for (let x = x0; x <= 11; x++) {
+        p.px(x, y, x === x0 || look.body >= 6 && x === x0 + 1 ? trim : x === x0 + 2 && y % 4 === 0 ? G.coatL : G.coat);
+      }
+    }
+    // перья дальнего наплечника торчат за спиной
+  }
   if (dl && look.body >= 3) {
     // плащ за спиной до пят, расширяется книзу; рисуется первым — ноги и тело поверх. С 4 редкости — шире и длиннее
     const long = look.body >= 4, bottom = Math.min(39, (long ? 37 : 34) + (dy ? 2 : 0));
@@ -247,6 +270,29 @@ function gladiatorArt(look, pose, dead) {
   // обувь по редкости: сандалии с ремнями до голени, кожаные ботинки, высокие сапоги с пластиной, золото
   const boot = look.feet, bootM = METALS[Math.max(1, boot)];
   const foot = (x, y) => {
+    if (gachi) {
+      // чёрные кожаные ботинки; с обувью — высокие сапоги до колена с пряжками цвета редкости
+      if (boot >= 1) {
+        // высокие сапоги с пряжками; с 3 редкости — железные носки, с 4 — шипастые отвороты
+        const tone = gachiTone(boot);
+        p.rect(x - 1, y - 6, 3, 6, G.leather);
+        p.px(x - 1, y - 6, G.leatherL);
+        p.px(x, y - 5, G.leatherL);
+        for (const yy of [y - 5, y - 2]) p.px(x + 1, yy, tone);
+        if (boot >= 3) p.rect(x + 1, y - 1, 2, 1, tone);
+        if (boot >= 4) {
+          p.rect(x - 1, y - 7, 3, 1, tone);
+          p.px(x - 1, y - 8, tone);
+          p.px(x + 1, y - 8, tone);
+        }
+      } else {
+        p.rect(x - 1, y - 2, 3, 2, G.leather);
+        p.px(x - 1, y - 2, G.leatherL);
+      }
+      p.rect(x + 2, y - 1, 1, 1, G.leather);
+      p.rect(x - 1, y, 4, 1, '#0a090b');
+      return;
+    }
     if (samurai) {
       // таби на соломенных сандалиях; с обувью — стальная пластина на подъёме (когакэ), с 3 редкости — и на щиколотке
       p.rect(x - 1, y - 1, 3, 1, skinD);
@@ -319,7 +365,7 @@ function gladiatorArt(look, pose, dead) {
     foot(17, 39);
     p.rect(13, 36, 2, 3, lgD);
     foot(14, 39);
-    if (look.legs && !dl && !samurai) p.rect(16, 36, 2, 2, legM);
+    if (look.legs && !dl && !samurai && !gachi) p.rect(16, 36, 2, 2, legM);
   } else if (pose === 'kneel') {
     p.line(11, 31, 8, 38, lgD, 3);
     foot(8, 39);
@@ -336,7 +382,7 @@ function gladiatorArt(look, pose, dead) {
     p.line(14, 24, knee[0], knee[1], lg, 3);
     p.line(knee[0], knee[1], front, 38, lg, 3);
     foot(front + 1, 39);
-    if (!jock && !samurai && !dl) for (const y of [26, 28]) p.rect(13 + (knee[0] - 14) * (y - 24) / 7, y, 3, 1, '#d6cab5');
+    if (!jock && !samurai && !dl && !gachi) for (const y of [26, 28]) p.rect(13 + (knee[0] - 14) * (y - 24) / 7, y, 3, 1, '#d6cab5');
     // поножи по редкости: обмотки, бронзовая поножа спереди, поножи на обеих ногах с наколенником
     const shinX = (k, f, y) => Math.round(k + (f - k) * (y - 31) / 7);
     const backKnee = Math.round((11 + back) / 2);
@@ -355,7 +401,21 @@ function gladiatorArt(look, pose, dead) {
         p.rect(x - 1, y, 3, 1, c);
       }
     };
-    if (samurai) {
+    if (gachi) {
+      // красные штаны в чёрную полосу; поножи — лампас цвета редкости по ноге, с 3 редкости — наколенник
+      for (let y = 24; y <= 38; y++) for (let x = 3; x <= 21; x++) {
+        const c = p.get(x, y);
+        if ((c === G.pants || c === G.pantsD) && x % 2 === 0) p.px(x, y, c === G.pants ? G.leather : G.leatherD);
+      }
+      if (look.legs >= 1) for (let y = 25; y <= 37; y += 2) p.px(shinX(knee[0], front, y), y, gachiTone(look.legs));
+      // со 2 — цепь на бедре, с 3 — наколенник, с 4 — щиток на голени
+      const tone = gachiTone(look.legs);
+      if (look.legs >= 3) {
+        p.rect(knee[0] - 1, 30, 3, 2, tone);
+        p.px(knee[0] - 1, 30, darker(tone, 1.2));
+      }
+      if (look.legs >= 4) for (let y = 33; y <= 36; y++) p.px(shinX(knee[0], front, y) + 1, y, y % 2 ? tone : darker(tone, 0.8));
+    } else if (samurai) {
       // набедренники и поножи самурая — ниже, перекраской хакамы
     } else if (dl) {
       // с 3 редкости — глянцевый наколенник
@@ -419,6 +479,18 @@ function gladiatorArt(look, pose, dead) {
     p.px(10, 20 + dy, J.bandD);
     p.px(12, 20 + dy, color);
     p.px(13, 20 + dy, color);
+  } else if (gachi) {
+    // верх красных штанов в чёрную полосу, ремень с пряжкой (у доспеха — цвета редкости), полы плаща спереди
+    for (let x = 10; x < 16; x++) p.rect(x, 21 + dy, 1, 4, x === 10 ? G.pantsD : x % 2 ? G.pants : G.leather);
+    p.rect(10, 20 + dy, 6, 1, G.leatherD);
+    p.rect(13, 20 + dy, 2, 1, look.body ? gachiTone(look.body) : G.silver);
+    if (look.legs >= 2) for (const [x, y] of [[11, 22], [12, 23], [13, 23], [14, 22]]) p.px(x, y + dy, gachiTone(look.legs));
+    const trim = look.body ? gachiTone(look.body) : G.coatL;
+    for (let y = 21; y <= Math.min(39 - dy, 31); y++) {
+      const x = 15 + (y > 26 ? 1 : 0);
+      p.px(x, y + dy, look.body >= 4 && y % 3 === 0 ? trim : G.coat);
+      p.px(x + 1, y + dy, look.body ? trim : y % 3 ? G.coat : G.coatL);
+    }
   } else if (dl) {
     // подол туники ниже пояса с разрезом спереди; пояс у джедая — кожаный с подсумками, у лорда — чёрный с коробочками
     const suit = look.body >= 1;
@@ -467,7 +539,7 @@ function gladiatorArt(look, pose, dead) {
     if (y === 24 && (x === 10 || x === 15)) continue;
     p.px(x, y + dy, x === 10 || (x * 2 + y) % 5 === 0 ? clothD : cloth);
   }
-  if (jock || samurai || dl) {
+  if (jock || samurai || dl || gachi) {
     // без пояса и птеруг: резинка трусов и есть пояс
   } else if (look.body >= 3) {
     // птеруги — кожаные полосы поверх повязки
@@ -479,8 +551,8 @@ function gladiatorArt(look, pose, dead) {
   } else {
     p.rect(14, 21 + dy, 1, 3, color);
   }
-  if (!jock && !samurai && !dl) p.rect(10, 20 + dy, 6, 1, look.body >= 4 ? '#b8954a' : BELT);
-  if (!jock && !samurai && !dl && look.body >= 1) p.px(13, 20 + dy, '#d8b46a');
+  if (!jock && !samurai && !dl && !gachi) p.rect(10, 20 + dy, 6, 1, look.body >= 4 ? '#b8954a' : BELT);
+  if (!jock && !samurai && !dl && !gachi && look.body >= 1) p.px(13, 20 + dy, '#d8b46a');
   // у черепахи на поясе красная пряжка
   if (turtle) p.px(13, 20 + dy, look.body >= 1 ? T.mask : T.maskD);
   // торс, чуть подан вперёд
@@ -490,7 +562,7 @@ function gladiatorArt(look, pose, dead) {
       p.px(x, y + dy, x === 10 + lean ? skinD : x === 15 + lean ? skinL : skin);
     }
   }
-  if (jock) {
+  if (jock || gachi) {
     // рельеф: широкие плечи и трапеции, грудь со светом сверху и тенью снизу, кубики пресса, косые у пояса
     const shine = darker(skin, 1.16);
     p.rect(11, 10 + dy, 5, 1, skinD);
@@ -510,6 +582,35 @@ function gladiatorArt(look, pose, dead) {
     p.px(15, 17 + dy, skinD);
     p.px(12, 19 + dy, skinD);
     p.px(11, 16 + dy, skinD);
+  }
+  if (gachi) {
+    // портупея: ремни крест-накрест через грудь, поперечный ремень под грудью, кольцо в середине, ошейник с заклёпками.
+    // С доспехом кольцо и пряжки — цвета редкости, со 2 — ремни через плечи
+    const ring = look.body ? gachiTone(look.body) : G.silver;
+    p.line(11, 11 + dy, 15, 19 + dy, G.leather);
+    p.line(16, 11 + dy, 11, 19 + dy, G.leather);
+    p.rect(11, 15 + dy, 6, 1, G.leather);
+    p.rect(13, 14 + dy, 2, 2, ring);
+    p.px(13, 14 + dy, darker(ring, 1.25));
+    p.rect(11, 10 + dy, 5, 1, G.leather);
+    for (const x of [12, 14]) p.px(x, 10 + dy, G.silver);
+    if (look.body >= 2) {
+      p.rect(15, 9 + dy, 2, 2, G.leather);
+      p.px(16, 10 + dy, ring);
+      p.rect(10, 11 + dy, 2, 1, G.leather);
+    }
+    if (look.body >= 3) {
+      // заклёпки цвета редкости по ремням портупеи
+      for (const [x, y] of [[12, 13], [14, 17], [15, 12], [12, 17], [11, 15], [16, 15]]) p.px(x, y + dy, ring);
+    }
+    if (look.body >= 6) {
+      // у легендарной и божественной — сияющий камень в кольце
+      p.px(13, 14 + dy, '#fff2c0');
+      p.px(14, 15 + dy, look.body >= 7 ? '#ff6b6b' : '#ffe08a');
+    }
+  }
+  if (jock || gachi) {
+    // (рельеф нарисован выше)
   } else if (dl) {
     const suit = look.body >= 1, gl = darkGloss(look.body);
     for (let y = 11; y < 20; y++) {
@@ -609,14 +710,14 @@ function gladiatorArt(look, pose, dead) {
   // броня по редкости: кожаная перевязь, + наплечник, бронзовая кираса, сегментата, золотая кираса с плащом
   const tier = look.body, leather = '#6b4a33', leatherL = '#8a6246', rivet = '#d8b46a';
   const torsoX = (y) => (y < 14 ? 11 : 10);
-  if (!samurai && !dl && (tier === 1 || tier === 2)) {
+  if (!samurai && !dl && !gachi && (tier === 1 || tier === 2)) {
     p.line(11, 11 + dy, 15, 19 + dy, leather);
     p.line(15, 11 + dy, 11, 19 + dy, leather);
     p.px(12, 12 + dy, leatherL);
     p.px(13, 15 + dy, rivet);
   }
-  if (dl) {
-    // доспех тёмного лорда нарисован вместе с торсом
+  if (dl || gachi) {
+    // доспех тёмного лорда и кожаного качка нарисован вместе с торсом
   } else if (samurai) {
     // соде рисуется поверх руки (sodeSprite, draw.js)
   } else if (tier === 2 || tier === 4 || (turtle || jock) && tier >= 3) {
@@ -636,7 +737,7 @@ function gladiatorArt(look, pose, dead) {
     p.px(14, 15 + dy, bodyD);
     if (look.body >= 6) p.px(13, 14 + dy, '#fff2c0');
   }
-  if (!turtle && !jock && !samurai && !dl && (tier === 3 || tier >= 6)) {
+  if (!turtle && !jock && !samurai && !dl && !gachi && (tier === 3 || tier >= 6)) {
     // мускульная кираса
     for (let y = 11; y < 20; y++) {
       const x0 = torsoX(y) + 1;
@@ -649,7 +750,7 @@ function gladiatorArt(look, pose, dead) {
     p.px(14, 18 + dy, bodyD);
     p.px(12, 17 + dy, bodyL);
   }
-  if (!turtle && !jock && !samurai && !dl && tier === 4) {
+  if (!turtle && !jock && !samurai && !dl && !gachi && tier === 4) {
     // лорика сегментата — полосы
     for (let y = 11; y < 20; y++) {
       const x0 = torsoX(y) + 1;
@@ -658,7 +759,7 @@ function gladiatorArt(look, pose, dead) {
     }
     for (let y = 12; y < 20; y += 2) p.px(15, y + dy, rivet);
   }
-  if (!turtle && !samurai && !dl && tier >= 6) {
+  if (!turtle && !samurai && !dl && !gachi && tier >= 6) {
     p.rect(8, 11 + dy, 2, 12, '#8e2c28');
     p.rect(8, 11 + dy, 1, 12, '#6e1f1c');
     if (!jock) p.px(13, 15 + dy, '#fff2c0');
@@ -725,6 +826,48 @@ function gladiatorArt(look, pose, dead) {
     const [one, two] = TAILS[pose] || [[[9, 2], [8, 3], [7, 3], [6, 4]], [[9, 3], [8, 4], [7, 5]]];
     for (const [x, y] of one) p.px(x, H + y, T.mask);
     for (const [x, y] of two) p.px(x, H + y, T.maskD);
+  } else if (gachi) {
+    p.rect(10, 9 + dy, 2, 3, G.coat);
+    p.px(10, 9 + dy, look.body ? gachiTone(look.body) : G.coatL);
+    // длинные белые волосы до плеч: пробор сверху, пряди за спиной и у лица; лицо, бровь, глаз
+    p.rect(11, H + 1, 5, 5, skin);
+    p.rect(11, H + 1, 1, 5, skinD);
+    p.px(15, H + 2, darker(skin, 0.7));
+    p.px(15, H + 3, G.eye);
+    p.px(16, H + 3, skin);
+    p.px(14, H + 5, skinD);
+    p.rect(11, H - 1, 4, 1, G.hairL);
+    p.rect(10, H, 6, 1, G.hair);
+    p.px(15, H, G.hairD);
+    p.rect(9, H + 1, 4, 1, G.hair);
+    p.px(14, H + 1, G.hair);
+    p.rect(9, H + 2, 3, 4, G.hair);
+    p.rect(8, H + 4, 3, 5, G.hair);
+    p.px(8, H + 4, G.hairD);
+    for (const y of [H + 6, H + 8]) p.px(10, y, G.hairD);
+    p.px(9, H + 9, G.hair);
+    p.px(12, H + 2, G.hairD);
+    p.px(12, H + 3, G.hair);
+    if (look.helmet !== 'bare') {
+      // кожаная фуражка цвета редкости с чёрным козырьком и кокардой; волосы из-под неё — по-прежнему
+      const cap = mix(METALS[look.head], G.leather, 0.35), capL = darker(cap, 1.3), capD = darker(cap, 0.7);
+      p.rect(10, H - 2, 6, 1, capL);
+      p.rect(10, H - 1, 7, 2, cap);
+      p.px(10, H, capD);
+      p.rect(10, H + 1, 7, 1, capD);
+      p.rect(15, H + 2, 3, 1, G.leather);
+      p.px(17, H + 2, G.leatherL);
+      p.px(14, H - 1, look.head >= 6 ? '#e8c35a' : G.silver);
+      // с 3 — заклёпки по околышу, с 4 — шипы на тулье, у легендарной и божественной — цепочка под козырьком
+      const tone = gachiTone(look.head);
+      if (look.head >= 3) for (const x of [11, 13, 15]) p.px(x, H + 1, tone);
+      if (look.head >= 4) for (const x of [11, 13, 15]) p.px(x, H - 3, tone);
+      if (look.head >= 6) for (const x of [14, 16]) p.px(x, H + 3, tone);
+    }
+    // дальний перьевой наплечник — того же размера, что ближний; рисуется после волос — они уходят за него
+    for (const [y, a, b] of [[8, 7, 7], [8, 9, 9], [9, 6, 11], [10, 6, 11], [11, 7, 10]]) p.rect(a, y + dy, b - a + 1, 1, G.feather);
+    for (const [x, y] of [[7, 8], [9, 8], [6, 9], [8, 10]]) p.px(x, y + dy, look.body >= 2 && y < 9 ? gachiTone(look.body) : G.featherL);
+    if (look.body >= 4) p.rect(7, 12 + dy, 4, 1, gachiTone(look.body));
   } else if (dl) {
     if (look.helmet === 'bare') {
       // джедай: каштановые волосы до плеч волной, светлое лицо
@@ -910,6 +1053,7 @@ function lyingArt(look, dead) {
   const p = new Pix(24, 9);
   const turtle = look.kind === 'turtle', T = TURTLE, jock = look.kind === 'jock', J = JOCK;
   const samurai = look.kind === 'samurai', SM = SAMURAI, dl = look.kind === 'darklord', D = DARK;
+  const gachi = look.kind === 'gachi', G = GACHI;
   const skin = look.skin, skinD = darker(skin, 0.8), skinL = darker(skin, 1.08);
   const shade3 = (tier) => [METALS[tier], darker(METALS[tier], 0.68), darker(METALS[tier], 1.3)];
   // ноги: ближняя сверху светлее, дальняя ниже в тени; колени чуть согнуты
@@ -936,6 +1080,9 @@ function lyingArt(look, dead) {
     p.rect(13, 3, 4, 1, J.boxersL);
     p.rect(12, 3, 1, 5, J.band);
     p.px(12, 5, look.color);
+  } else if (gachi) {
+    p.rect(13, 3, 3, 5, G.leather);
+    p.rect(12, 3, 1, 5, G.leatherD);
   } else if (dl) {
     p.rect(13, 3, 3, 5, look.body ? D.suit : D.robe);
     p.rect(12, 3, 1, 5, look.body ? D.silverD : D.belt);
@@ -972,7 +1119,7 @@ function lyingArt(look, dead) {
       for (let x = 6; x < 12; x++) p.px(x, 3 + Math.floor((x - 6) / 2), x % 2 ? m : mL);
       p.px(9, 5, mD);
     } else if (look.body) p.line(6, 3, 11, 6, '#6b4a33');
-  } else if (dl) {
+  } else if (dl || gachi) {
     // костюм — ниже, перекраской
   } else if (samurai && look.body) {
     // до — ряды пластин с красной шнуровкой
@@ -995,7 +1142,7 @@ function lyingArt(look, dead) {
   p.rect(5, 4, 1, 3, skinD);
   if (look.helmet === 'bare') {
     p.ellipse(2.5, 5, 2.4, 2.6, skin, skinD, skinL);
-    if (!turtle && !jock && !samurai) p.rect(0, 5, 2, 3, look.hair);
+    if (!turtle && !jock && !samurai && !gachi) p.rect(0, 5, 2, 3, look.hair);
     p.px(3, 2, skin);
     p.px(2, 4, jock ? J.eye : '#3a2a20');
     if (jock) {
@@ -1033,6 +1180,22 @@ function lyingArt(look, dead) {
       p.px(4, 4, D.silver);
       p.px(3, 4, D.silverD);
     }
+  }
+  if (gachi) {
+    // ноги в красных штанах в чёрную полосу, сапоги чёрные, под телом плащ, на груди портупея, волосы на песке
+    for (let y = 0; y < 9; y++) for (let x = 13; x < 24; x++) {
+      const c = p.get(x, y);
+      if (c === skin || c === skinL || c === skinD) p.px(x, y, x >= 21 ? G.leather : y % 2 ? G.pants : G.leather);
+    }
+    p.rect(3, 8, 16, 1, G.coat);
+    p.px(5, 8, G.coatL);
+    p.line(6, 3, 11, 7, G.leather);
+    p.line(11, 3, 6, 7, G.leather);
+    p.px(8, 5, look.body ? gachiTone(look.body) : G.silver);
+    p.rect(0, 1, 3, 2, G.hair);
+    p.rect(0, 6, 2, 3, G.hair);
+    p.px(0, 4, G.hair);
+    p.px(1, 8, G.hairD);
   }
   if (samurai) {
     // маска с прорезью, красный шарф на шее; шляпа слетела и лежит у головы
@@ -1076,6 +1239,32 @@ export function sodeSprite(tier) {
       p.px(2, i * 2 + 1, lace);
     }
     p.rect(0, rows * 2, 5, 1, mD);
+    return p.canvas();
+  });
+}
+
+// поверх руки на ближнем плече (как наплечник самурая): чёрный перьевой наплечник — перья торчат вверх и назад — и ремень
+// портупеи наискось к кольцу на груди; кольцо — цвета редкости доспеха
+export function strapSprite(tier) {
+  return remember('strap6:' + tier, () => {
+    const p = new Pix(11, 11);
+    const ring = tier ? gachiTone(tier) : GACHI.silver;
+    // ремень от плеча наискось к кольцу на груди; с 3 редкости — с заклёпками
+    p.line(4, 4, 0, 8, GACHI.leather);
+    p.line(5, 4, 1, 8, GACHI.leatherL);
+    if (tier >= 3) for (const [x, y] of [[3, 5], [1, 7]]) p.px(x, y, ring);
+    p.rect(0, 8, 2, 2, ring);
+    p.px(0, 8, darker(ring, 1.25));
+    p.px(1, 10, GACHI.leather);
+    // наплечник — сплошной веер перьев над плечом (ниже лица): зубчатый верх, светлые грани перьев
+    const rows = [[[5, 5], [7, 7]], [[3, 8]], [[3, 8]], [[4, 7]]];
+    rows.forEach((spans, y) => spans.forEach(([a, b]) => p.rect(a, y + 1, b - a + 1, 1, GACHI.feather)));
+    // со 2 редкости кончики перьев — цвета редкости, с 4 — металлическая пластина под перьями
+    for (const [x, y] of [[5, 1], [7, 1], [4, 2], [6, 3]]) p.px(x, y, tier >= 2 && y < 2 ? ring : GACHI.featherL);
+    if (tier >= 4) {
+      p.rect(3, 5, 6, 1, ring);
+      p.px(3, 5, darker(ring, 1.25));
+    }
     return p.canvas();
   });
 }
@@ -1277,6 +1466,32 @@ function yari(tier) {
   return { canvas: p.canvas(), px: 1.5, py: blade + 10, k: 1 };
 }
 
+// штанга кожаного качка вместо молота: стальной гриф торчком, на верхнем конце — стопка блинов поперёк цвета
+// редкости, замок. Гриф длинный, держат его низко — в стойке блины над головой, лицо не закрывают
+function barbell(tier) {
+  const m = BLADES[Math.min(BLADES.length - 1, tier)], mL = darker(m, 1.25), mD = darker(m, 0.72), mDD = darker(m, 0.56);
+  const p = new Pix(11, 40);
+  const plate = (y, w) => {
+    const x = Math.round((11 - w) / 2);
+    p.rect(x, y, w, 2, m);
+    p.rect(x, y, w, 1, mL);
+    p.px(x, y + 1, mD);
+    p.px(x + w - 1, y, mD);
+    p.px(x + w - 1, y + 1, mDD);
+  };
+  pole(p, 5, 0, 1, IRONS);
+  plate(2, 9);
+  plate(4, 11);
+  plate(6, 11);
+  plate(8, 7);
+  p.rect(4, 10, 3, 1, IRONS[1]);
+  p.px(4, 10, IRONS[2]);
+  pole(p, 5, 11, 38, IRONS);
+  for (let y = 28; y <= 36; y++) if (y % 2) p.px(5, y, IRONS[0]);
+  p.px(5, 39, IRONS[2]);
+  return { canvas: p.canvas(), px: 5, py: 31.5, k: 1 };
+}
+
 function weaponArt(type, tier, kind = null) {
   const m = BLADES[Math.min(BLADES.length - 1, tier)], mL = darker(m, 1.25), mD = darker(m, 0.72), mDD = darker(m, 0.56);
   if (type === 'greatsword' && kind === 'jock') return jockSword(tier);
@@ -1286,6 +1501,7 @@ function weaponArt(type, tier, kind = null) {
   if (type === 'rapier' && kind === 'darklord') return thinSaber(tier);
   if (type === 'greatsword' && kind === 'samurai') return katana(tier, true);
   if (type === 'spear' && kind === 'samurai') return yari(tier);
+  if (type === 'hammer' && kind === 'gachi') return barbell(tier);
   if (type === 'greatsword') {
     // огромный тяжёлый меч, как у Гатса: широкий длинный клинок-плита, грубая гарда, длинная рукоять на две руки
     const p = new Pix(6, 31);

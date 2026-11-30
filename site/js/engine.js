@@ -9,7 +9,11 @@ import { OWN_SKINS } from './art.js';
 
 // у какого личного скина какое оружие особое (одноручный и двуручный меч качка; катана, одачи и яри самурая; световые мечи тёмного лорда).
 // Кузня и перековка дают им только эти виды — другое оружие можно лишь подобрать в бою
-export const SKIN_WEAPONS = { jock: ['sword', 'greatsword'], samurai: ['sword', 'greatsword', 'spear'], darklord: ['sword', 'greatsword', 'rapier'] };
+export const SKIN_WEAPONS = { jock: ['sword', 'greatsword'], samurai: ['sword', 'greatsword', 'spear'], darklord: ['sword', 'greatsword', 'rapier'],
+  gachi: ['hammer'] };
+// победная музыка личного скина и её длина (с): играет, когда он остался на арене один с огоньком (раз на огонёк) или
+// выстоял против всех в бою за парагон; пока играет, бой не кончается — победитель ликует, итоги после
+export const ANTHEMS = { gachi: 10.3 };
 export const forgeTypes = (login) => SKIN_WEAPONS[OWN_SKINS[login]] || TYPES;
 
 export const COMMANDS = new Map([
@@ -78,7 +82,7 @@ const INVISIBLE = /[​‌‍⁠﻿­͏⠀\u{E0000}]/gu;
 const IGNORED = new Set(BOTS);
 const SAVED = ['name', 'color', 'level', 'xp', 'coins', 'str', 'agi', 'vit', 'points', 'weapon', 'gear', 'shield',
   'nets', 'sand', 'amulet', 'hp',
-  'fights', 'wins', 'kos', 'kills', 'paragon', 'born', 'streak', 'skull'];
+  'fights', 'wins', 'kos', 'kills', 'paragon', 'born', 'streak', 'skull', 'anthem'];
 const COUNTS = ['level', 'xp', 'coins', 'str', 'agi', 'vit', 'points', 'nets', 'sand', 'fights', 'wins', 'kos',
   'kills', 'paragon', 'streak', 'skull'];
 
@@ -141,6 +145,7 @@ export class Roster {
         if (!entry.gear && entry.armor) g.gear.body = cleanItem(Object.assign({}, entry.armor, { slot: 'body' }), 'armor');
         for (const slot of SLOT_IDS) if (g.gear[slot]) g.gear[slot].slot = slot;
         g.shield = entry.shield === true;
+        g.anthem = entry.anthem === true;
         g.amulet = entry.amulet === true;
         g.nets = Math.min(NET.max, g.nets);
         g.sand = Math.min(1, g.sand);
@@ -1993,6 +1998,20 @@ export class Game {
       this._line(boss.name + ' выстоял против всех — триумф!', 'paragon');
       this._emit('triumph', { login: boss.login, x: boss.x, y: boss.y });
     }
+    this._anthem(standing, boss);
+  }
+
+  // победная музыка личного скина: один на арене — с огоньком (после этого боя), если с этим огоньком ещё не играла,
+  // или парагон выстоял против всех. Ждём её до конца, победитель вскидывает руки
+  _anthem(standing, boss) {
+    const g = standing.length === 1 ? standing[0] : null, kind = g && OWN_SKINS[g.login], time = kind && ANTHEMS[kind];
+    if (!time || this.mode === 'pit' || this.mode === 'teams' && !boss) return;
+    const flame = !boss && (g.streak || 0) + 1 >= FLAME.streak && !g.anthem;
+    if (!(boss && g === boss) && !flame) return;
+    if (flame) g.anthem = true;
+    g.triumph = true;
+    this.endIn = Math.max(this.endIn, time + 0.6);
+    this._emit('anthem', { login: g.login, kind, x: g.x, y: g.y });
   }
 
   _endBattle() {
@@ -2081,6 +2100,8 @@ export class Game {
       }
       // серия боёв без падений: устоял — +1, упал (или проиграл дуэль) — с нуля
       g.streak = fate === 'fight' && !(duel && g !== winner) ? (g.streak || 0) + 1 : 0;
+      // огонёк погас — победная музыка с новым огоньком снова сыграет
+      if (g.streak < FLAME.streak) g.anthem = false;
       if (g.streak === FLAME.streak) this._line(g.name + ' — ' + FLAME.streak + ' боя без падений, горит огонёк!', 'flame');
       const row = { login: g.login, name: g.name, color: g.color, fate, xp, coins, kos: g.kosNow, kills: g.killsNow, slain: g.slainNow || 0,
         flames: g.flameNow || 0,
