@@ -1,4 +1,4 @@
-import { ARMOR_SLOTS, SAND, SLOT_IDS, paragonFlag, STATS, TEAMS, armorOf, critOf, damageOf, maxHp, twoHanded, xpNeed } from './balance.js';
+import { ARMOR_SLOTS, DEATHMATCH, SAND, SLOT_IDS, paragonFlag, STATS, TEAMS, armorOf, critOf, damageOf, maxHp, twoHanded, xpNeed } from './balance.js';
 import { PLAIN, RARITIES, REFORGE, SHARPEN, itemName, itemText, outcomeOf, rarityOf, spin } from './gacha.js';
 import { COLUMNS, FIELD_H, FIELD_W, DUMMIES, LUDUS_TOP, PLACES } from './places.js';
 import { FONT, drawCrowd, drawDummy, drawGladiator, drawGround, drawThrown, drawLabel, drawLudusLife, drawSigns, paintArena, paintLudus } from './draw.js';
@@ -39,7 +39,7 @@ const WHERE = {
 const COMMANDS = {
   ludus: [['трен', 'тренироваться'], ['отдых', 'на скамью, без боя'],
     ['гача', '30 монет: вещи, редкость оружия'], ['улучшить', SHARPEN.price + ' монет: заточка'],
-    ['реролл', REFORGE.price + ' монет: другое оружие'], ['вызов @ник', 'бой насмерть'], ['сил · лов · вын', 'вложить очко'],
+    ['реролл', REFORGE.price + ' монет: другое оружие'], ['вызов @ник', 'бой насмерть, с ' + DEATHMATCH.level + ' ур.'], ['сил · лов · вын', 'вложить очко'],
     ['проф', 'карточка']],
   battle: [['проф', 'твоя карточка'],
     ['трен', 'встать со скамьи: в бой пойдёшь следующим']],
