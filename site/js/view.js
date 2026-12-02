@@ -119,7 +119,7 @@ function paragonTag(paragon) {
   const flag = paragonFlag(paragon);
   const node = el('span', 'paragon-tag' + (flag.red ? ' red' : ''));
   node.title = (flag.red ? 'Красный парагон ' : 'Парагон ') + flag.n;
-  node.append(flagImage(flag.red), el('b', '', String(flag.n)));
+  node.append(flagImage(flag.red), el('b', String(flag.n).length > 1 ? 'wide' : '', String(flag.n)));
   return node;
 }
 const paragonName = (paragon) => {
@@ -221,6 +221,9 @@ function nick(className, name, login, tag = 'span') {
   if (cycle) node.style.setProperty('--phase', -(Date.now() % cycle) + 'ms');
   return node;
 }
+
+// высота строки списка гладиаторов — как в CSS (.roster li)
+const ROSTER_ROW = 21;
 
 const STAR_CYCLES = { rainbow: RAINBOW_CYCLE, heart: HEART_CYCLE, snow: SNOW_CYCLE, glare: GLARE_CYCLE, gem: GEM_CYCLE };
 
@@ -1072,18 +1075,17 @@ export class View {
     list.sort((a, b) => (battle ? (fateOrder[a.fate] ?? 3) - (fateOrder[b.fate] ?? 3) : 0)
       || b.level - a.level || b.xp - a.xp || a.name.localeCompare(b.name));
     const bets = game.duel ? game.duel.bets : null;
-    const sign = (g) => [g.login, g.color, g.team, g.paragon, g.level, g.points, g.coins, Math.round(g.hp / maxHp(g) * 20),
+    const sign = (g) => [g.login, g.color, g.team, g.paragon, g.level, g.points, g.coins,
       battle ? g.fate : g.place, g.walking && !battle].join(':');
-    const key = all.length + '#' + (bets ? Array.from(bets).join(',') : '') + pinned.map(sign).join('|') + '#'
+    // не влезают в один столбец — два (как в Чатобороне); не влезут и в два — список прокручивается, как раньше
+    const box = $('roster-box'), rows = Math.max(1, Math.floor((box.clientHeight || 300) / ROSTER_ROW));
+    const two = list.length > rows;
+    const key = all.length + '#' + two + '#' + (bets ? Array.from(bets).join(',') : '') + pinned.map(sign).join('|') + '#'
       + list.map(sign).join('|');
     const row = (g) => {
       const li = el('li', g.fate === 'dead' && battle ? 'gone' : '');
       const lvl = el('span', 'lvl', String(g.level));
       const where = battle && g.fate ? g.fate : g.place;
-      const part = Math.max(0, Math.min(1, g.hp / maxHp(g)));
-      const bar = el('span', 'hp'), fill = el('i', part > 0.5 ? '' : part > 0.25 ? 'mid' : 'low');
-      fill.style.width = (part * 100).toFixed(0) + '%';
-      bar.append(fill);
       const gold = el('span', 'gold');
       // свободные очки характеристик — перед монетой, только если есть
       if (g.points > 0) gold.append(el('em', 'points', '+' + g.points));
@@ -1098,7 +1100,7 @@ export class View {
       if (g.paragon) who.append(paragonTag(g.paragon));
       li.append(lvl, who, gold,
         el('span', 'where ' + where, battle && !g.fate ? (bets && bets.has(g.login) ? 'ставка ' + bets.get(g.login) : 'ждёт')
-          : WHERE[where] || ''), bar);
+          : WHERE[where] || ''));
       return li;
     };
     this._set('roster', key, (node) => {
@@ -1106,6 +1108,7 @@ export class View {
       top.replaceChildren(...pinned.map(row));
       top.hidden = !pinned.length;
       node.replaceChildren(...list.map(row));
+      node.classList.toggle('two', two);
       $('count').textContent = all.length ? String(all.length) : '';
       $('empty').hidden = all.length > 0;
       this.rosterFit = null;
