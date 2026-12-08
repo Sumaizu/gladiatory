@@ -18,8 +18,8 @@ const BLOOD = ['#8f1414', '#a8191b', '#6e0d0f', '#c22a22'];
 const SAND_COLORS = ['#fff6d8', '#f3e2b3', '#d6b46e', '#a8804a', '#7a5a30'];
 // у каждого оружия свой звук удара; тяжёлое при промахе гудит ниже
 // звуки личных скинов (их не больше трёх): вход в игру, крит особым оружием, победная музыка
-const JOIN_SOUND = { jock: 'welcome', samurai: 'kabuki', darklord: 'darkjoin', gachi: 'gachijoin' };
-const VICTORY_SOUND = { gachi: 'gachiwin', samurai: 'samuraiwin' };
+const JOIN_SOUND = { jock: 'welcome', samurai: 'kabuki', darklord: 'darkjoin', gachi: 'gachijoin', turtle: 'turtlejoin' };
+const VICTORY_SOUND = { gachi: 'gachiwin', samurai: 'samuraiwin', turtle: 'turtlewin', jock: 'jockwin' };
 const CRIT_SOUND = { jock: 'ahhh', samurai: 'katana', darklord: 'saber', gachi: 'gachicrit' };
 const HIT_SOUND = { fists: 'punch', sword: 'hit', greatsword: 'cleave', axe: 'chop', hammer: 'smash', spear: 'stab',
   trident: 'pierce', claws: 'maul', rapier: 'stab' };
