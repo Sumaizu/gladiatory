@@ -13,7 +13,7 @@ export const SKIN_WEAPONS = { jock: ['sword', 'greatsword'], samurai: ['greatswo
   gachi: ['hammer'] };
 // победная музыка личного скина и её длина (с): играет, когда он остался на арене один с огоньком (раз на огонёк) или
 // выстоял против всех в бою за парагон; пока играет, бой не кончается — победитель ликует, итоги после
-export const ANTHEMS = { gachi: 10.3 };
+export const ANTHEMS = { gachi: 10.3, samurai: 13.7 };
 export const forgeTypes = (login) => SKIN_WEAPONS[OWN_SKINS[login]] || TYPES;
 
 export const COMMANDS = new Map([

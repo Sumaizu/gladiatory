@@ -2160,9 +2160,18 @@ test('победная музыка скина: один на арене с ог
   eq(k.events.filter((e) => e.type === 'anthem').length, 0);
   fight(k);
   eq([x.streak, x.anthem], [0, false]);
+  // у самурая своя музыка, длиннее — бой ждёт её конца
+  const q = game({ settings: { death: 0 } });
+  const [sa, sb] = join(q, 'Sumaizu', 'Q');
+  sa.streak = FLAME.streak - 1;
+  q.next();
+  sb.fate = 'down';
+  q._checkEnd();
+  eq(q.events.filter((e) => e.type === 'anthem').map((e) => e.kind), ['samurai']);
+  ok(q.endIn >= ANTHEMS.samurai && sa.triumph);
   // у скинов без победной музыки — ничего
   const m = game();
-  const [s1, s2] = join(m, 'Sumaizu', 'Z');
+  const [s1, s2] = join(m, 'promiskuitet86', 'Z');
   s1.streak = FLAME.streak;
   m.next();
   s2.fate = 'down';
