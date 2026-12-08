@@ -1351,14 +1351,20 @@ test('меч качка: двуручник (и одноручный) в рук�
   eq([hit.from, hit.skin], ['b', 'jock']);
 });
 
-test('катана и одачи самурая: одноручный и двуручный меч Sumaizu особые, падают и подбираются особыми', () => {
+test('катана и яри самурая: двуручный меч и копьё Sumaizu особые, падают и подбираются особыми', () => {
   const g = game({ settings: { death: 0 } });
   const [sam, b, c] = join(g, 'Sumaizu', 'B', 'C');
-  for (const type of ['spear', 'sword', 'greatsword']) {
+  for (const type of ['spear', 'greatsword']) {
     sam.weapon = weapon(type);
     g._skinWeapon(sam);
     eq(sam.weapon.skin, 'samurai');
   }
+  // одноручного меча у самурая больше нет: старая пометка снимается
+  const old = Object.assign(weapon('sword'), { skin: 'samurai' });
+  g._skinWeapon(Object.assign({}, sam, { weapon: old }));
+  eq(old.skin, undefined);
+  sam.weapon = weapon('greatsword');
+  g._skinWeapon(sam);
   const axe = weapon('axe');
   g._skinWeapon(Object.assign({}, sam, { weapon: axe }));
   eq(axe.skin, undefined);
@@ -2198,7 +2204,7 @@ test('личные скины: кузня и перековка дают тол�
   for (let i = 0; i < 200; i++) {
     ok(['sword', 'greatsword', 'rapier'].includes(g._roll(d, { kind: 'weapon' }).type));
     ok(['sword', 'greatsword'].includes(g._roll(j, { kind: 'weapon' }).type));
-    ok(['sword', 'greatsword', 'spear'].includes(g._roll(sam, { kind: 'weapon' }).type));
+    ok(['greatsword', 'spear'].includes(g._roll(sam, { kind: 'weapon' }).type));
   }
   // перековка тёмного лорда — другой свой вид, особый
   d.weapon = { kind: 'weapon', type: 'sword', rarity: 'epic', sharp: 0 };

@@ -7,9 +7,9 @@ import { DIVINE, PLAIN, PRICE, QUEUE_CAP, REFORGE, RUSH, SHOW_TIME, SPIN_TIME, c
   spin, TYPES } from './gacha.js';
 import { OWN_SKINS } from './art.js';
 
-// у какого личного скина какое оружие особое (одноручный и двуручный меч качка; катана, одачи и яри самурая; световые мечи тёмного лорда).
+// у какого личного скина какое оружие особое (одноручный и двуручный меч качка; двуручная катана и яри самурая; световые мечи тёмного лорда).
 // Кузня и перековка дают им только эти виды — другое оружие можно лишь подобрать в бою
-export const SKIN_WEAPONS = { jock: ['sword', 'greatsword'], samurai: ['sword', 'greatsword', 'spear'], darklord: ['sword', 'greatsword', 'rapier'],
+export const SKIN_WEAPONS = { jock: ['sword', 'greatsword'], samurai: ['greatsword', 'spear'], darklord: ['sword', 'greatsword', 'rapier'],
   gachi: ['hammer'] };
 // победная музыка личного скина и её длина (с): играет, когда он остался на арене один с огоньком (раз на огонёк) или
 // выстоял против всех в бою за парагон; пока играет, бой не кончается — победитель ликует, итоги после
@@ -138,7 +138,8 @@ export class Roster {
         g.level = Math.max(1, Math.min(LEVEL_MAX, g.level));
         g.weapon = cleanItem(entry.weapon, 'weapon');
         // особый вид — только у оружия хозяина скина (раньше подобранный в бою меч мог остаться помеченным)
-        if (g.weapon && g.weapon.skin && OWN_SKINS[login] !== g.weapon.skin) delete g.weapon.skin;
+        if (g.weapon && g.weapon.skin && (OWN_SKINS[login] !== g.weapon.skin
+          || !(SKIN_WEAPONS[g.weapon.skin] || []).includes(g.weapon.type))) delete g.weapon.skin;
         g.gear = emptyGear();
         for (const slot of SLOT_IDS) g.gear[slot] = cleanItem(entry.gear && entry.gear[slot], 'armor');
         // старые сохранения: один доспех — в слот «тело»
@@ -413,7 +414,7 @@ export class Game {
   _skinWeapon(g) {
     const kind = OWN_SKINS[g.login], w = g.weapon;
     if (!w || (g.weaponOf || g.login) !== g.login || g.home && g.home.weapon !== w) return;
-    if (w.skin && w.skin !== kind) delete w.skin;
+    if (w.skin && (w.skin !== kind || !(SKIN_WEAPONS[kind] || []).includes(w.type))) delete w.skin;
     if (kind && SKIN_WEAPONS[kind] && SKIN_WEAPONS[kind].includes(w.type)) w.skin = kind;
   }
 
