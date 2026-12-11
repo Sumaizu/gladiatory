@@ -21,6 +21,7 @@
       <button type="button" id="toggle-settings" aria-expanded="false" aria-controls="settings">Настройки</button>
       <button type="button" id="toggle-link" aria-expanded="false" aria-controls="link-panel">Ссылка для OBS</button>
       <button type="button" id="open-rules">Правила</button>
+      <a class="button" id="open-guide" href="guide/" target="_blank" rel="noopener">Гайд</a>
     </form>
     <section class="panel popover" id="link-panel" hidden>
       <div class="row">
@@ -62,9 +63,9 @@
         <label class="check">
           <input type="checkbox" id="s-chat_commands">
           <span>Команды для стримера и модераторов
-            <span class="hint"><code>!гладиаторы-пауза</code> — пауза, ещё раз — продолжить</span>
-            <span class="hint"><code>!гладиаторы-дальше</code> — не ждать отсчёта</span>
-            <span class="hint"><code>!гладиаторы-сброс</code> — стереть всех гладиаторов</span>
+            <span class="hint"><code>!пауза</code> — пауза, ещё раз — продолжить</span>
+            <span class="hint"><code>!дальше</code> — не ждать отсчёта</span>
+            <span class="hint"><code>!сброс</code> — стереть всех гладиаторов</span>
           </span>
         </label>
       </fieldset>
@@ -107,6 +108,7 @@
   </header>
   <div class="rules-body" id="rules-body"></div>
   <footer class="rules-foot">
+    <a class="button" href="guide/" target="_blank" rel="noopener">Подробный гайд</a>
     <button type="button" class="primary" id="rules-close">Закрыть</button>
   </footer>
 </dialog>

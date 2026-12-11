@@ -1,5 +1,5 @@
 import { ARMOR_SLOTS, DEATHMATCH, SAND, SLOT_IDS, paragonFlag, STATS, TEAMS, armorOf, critOf, damageOf, itemStat, maxHp, statOf, twoHanded, xpNeed } from './balance.js';
-import { PLAIN, RARITIES, REFORGE, SHARPEN, itemName, itemText, outcomeOf, rarityOf, spin } from './gacha.js';
+import { PLAIN, PRICE, RARITIES, REFORGE, SHARPEN, itemName, itemText, outcomeOf, rarityOf, spin } from './gacha.js';
 import { COLUMNS, FIELD_H, FIELD_W, DUMMIES, LUDUS_TOP, PLACES } from './places.js';
 import { FONT, drawCrowd, drawDummy, drawGladiator, drawGround, drawThrown, drawLabel, drawLudusLife, drawSigns, paintArena, paintLudus } from './draw.js';
 import { forgeTypes, plural, sideName } from './engine.js';
@@ -36,16 +36,19 @@ const WHERE = {
   fight: 'в бою', down: 'пал', dead: 'погиб',
 };
 
+// команды внизу экрана — по рядам; плашки в ряду растягиваются на всю ширину. Характеристики — отдельной длинной
+// плашкой с объяснением и примерами (автор: «не ясно, что делает сил, и тем более сил 3»)
+const STATS_HINT = ['сила, ловкость, выносливость · ', { code: 'сил 3' }, ' — три очка, ', { code: 'вын все' }, ' — все'];
 const COMMANDS = {
-  ludus: [['трен', 'тренироваться'], ['отдых', 'на скамью, без боя'],
-    ['гача', '30 монет: вещи, редкость оружия'], ['улучшить', SHARPEN.price + ' монет: заточка'],
-    ['реролл', REFORGE.price + ' монет: другое оружие'], ['вызов @ник', 'бой насмерть, с ' + DEATHMATCH.level + ' ур.'], ['сил · лов · вын', 'вложить очко'],
-    ['проф', 'карточка']],
-  battle: [['проф', 'твоя карточка'],
-    ['трен', 'встать со скамьи: в бой пойдёшь следующим']],
+  ludus: [[['трен', 'тренировка'], ['отдых', 'пропустить бой'], ['гача', 'вещи · ' + PRICE + ' монет'],
+    ['улучшить', 'заточка · ' + SHARPEN.price], ['реролл', 'другое оружие · ' + REFORGE.price]],
+  [['сил · лов · вын', STATS_HINT], ['вызов @ник', 'насмерть, с ' + DEATHMATCH.level + ' ур.'], ['проф', 'карточка']]],
+  battle: [[['проф', 'твоя карточка'], ['трен', 'встать со скамьи: в бой пойдёшь следующим']]],
 };
+// значок у ярлыка «пиши в чат» — облачко сообщения
+const CHAT_ICON = '<svg viewBox="0 0 16 16"><path d="M2 3.5A1.5 1.5 0 0 1 3.5 2h9A1.5 1.5 0 0 1 14 3.5v6A1.5 1.5 0 0 1 12.5 11H7l-3.5 3v-3h0A1.5 1.5 0 0 1 2 9.5z" fill="currentColor"/><path d="M5 5.5h6M5 8h4" stroke="#2a1a04" stroke-width="1.3" stroke-linecap="round"/></svg>';
 // на итогах гача и кузня закрыты — их команд внизу нет
-COMMANDS.results = COMMANDS.ludus.filter(([word]) => !['гача', 'улучшить', 'реролл'].includes(word));
+COMMANDS.results = COMMANDS.ludus.map((row) => row.filter(([word]) => !['гача', 'улучшить', 'реролл'].includes(word)));
 
 // флажок парагона — как в Чатобороне: золотое полотнище на перекладине, цифра поверх; после 10 парагонов — красный
 const FLAG_GOLD = { rod: '#8a5a12', rodLight: '#e6b54a', knob: '#ffe08a', edge: '#6b4106', top: '#ffe58a', mid: '#f5b82e',
@@ -1057,13 +1060,25 @@ export class View {
     const betting = duel && duel.betting;
     const logins = (list) => list.map((g) => g.login).join(',');
     this._set('commands', game.state + (duel ? (betting ? 'bet' : 'duel') + logins(duel.left) + '|' + logins(duel.right) : ''), (node) => {
-      const list = betting ? [['1', 'ставка на ' + sideName(duel.left)], ['2', 'ставка на ' + sideName(duel.right)]]
+      const rows = betting ? [[['1', 'ставка на ' + sideName(duel.left)], ['2', 'ставка на ' + sideName(duel.right)]]]
         : COMMANDS[game.state] || COMMANDS.ludus;
-      node.replaceChildren(...list.map(([word, text]) => {
-        const item = el('span', 'command');
-        item.append(el('code', '', word), el('small', '', text));
-        return item;
+      const title = el('span', 'commands-title');
+      title.innerHTML = CHAT_ICON;
+      title.append(el('span', '', 'пиши'), el('span', '', 'в чат'));
+      const box = el('div', 'commands-list' + (rows.length === 1 ? ' one' : ''));
+      box.append(...rows.map((list) => {
+        const line = el('div', 'commands-row');
+        line.append(...list.map(([word, text]) => {
+          const item = el('span', 'command' + (betting ? ' bet' : ''));
+          // подпись может быть с примерами команд: ['… ', { code: 'сил 3' }, …]
+          const note = el('small', '');
+          for (const part of [].concat(text)) note.append(typeof part === 'string' ? part : el('kbd', '', part.code));
+          item.append(el('code', '', word), note);
+          return item;
+        }));
+        return line;
       }));
+      node.replaceChildren(title, box);
     });
   }
 

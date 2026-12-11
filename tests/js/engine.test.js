@@ -385,7 +385,7 @@ test('сброс стирает всех', () => {
   const memory = new Memory();
   const g = game({ roster: new Roster(memory, 'k') });
   join(g, 'A', 'B');
-  g.feed('Mod', '!гладиаторы-сброс', { login: 'mod', mod: true });
+  g.feed('Mod', '!сброс', { login: 'mod', mod: true });
   eq(g.members.size, 0);
   eq(new Roster(memory, 'k').size, 0);
 });
@@ -393,17 +393,20 @@ test('сброс стирает всех', () => {
 test('команды модераторов: только модерам и при включённой настройке', () => {
   const g = game();
   join(g, 'A', 'B');
-  g.feed('Viewer', '!гладиаторы-пауза', { login: 'viewer' });
+  g.feed('Viewer', '!пауза', { login: 'viewer' });
   no(g.paused);
   no(g.members.has('viewer'), 'команда не делает гладиатором');
-  g.feed('Mod', '!гладиаторы-пауза', { login: 'mod', mod: true });
+  g.feed('Mod', '!пауза', { login: 'mod', mod: true });
   ok(g.paused);
-  g.feed('Mod', '!гладиаторы-пауза', { login: 'mod', mod: true });
+  g.feed('Mod', '!пауза', { login: 'mod', mod: true });
   no(g.paused);
-  g.feed('Mod', '!гладиаторы-дальше', { login: 'mod', mod: true });
+  g.feed('Mod', '!дальше', { login: 'mod', mod: true });
   eq(g.state, 'battle');
-  g.configure(Object.assign({}, g.settings, { chat_commands: false }));
   g.feed('Mod', '!гладиаторы-пауза', { login: 'mod', mod: true });
+  ok(g.paused, 'старая длинная форма тоже работает');
+  g.feed('Mod', '!пауза', { login: 'mod', mod: true });
+  g.configure(Object.assign({}, g.settings, { chat_commands: false }));
+  g.feed('Mod', '!пауза', { login: 'mod', mod: true });
   no(g.paused);
 });
 

@@ -91,7 +91,7 @@ button.armed { border-color: var(--warn); color: var(--warn); }
 .rules-commands { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; }
 .rules-commands dt { white-space: nowrap; }
 .rules-commands dd { margin: 0; color: var(--muted); }
-.rules-foot { display: flex; justify-content: flex-end; padding: 12px 20px 16px; border-top: 1px solid var(--line); }
+.rules-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px 16px; border-top: 1px solid var(--line); }
 .rules-foot button { min-width: 8em; }
 @media (max-width: 560px) {
   .rules-commands { grid-template-columns: minmax(0, 1fr); gap: 2px; }
@@ -142,11 +142,12 @@ h2, legend {
   .settings { overflow-y: visible; }
 }
 
-button {
+button, .button {
   font: inherit; font-weight: 700; color: var(--ink); background: #252139; border: 1px solid var(--line);
   border-radius: 11px; padding: 8px 12px; cursor: pointer;
 }
-button:hover { border-color: var(--muted); }
+button:hover, .button:hover { border-color: var(--muted); }
+.button { text-decoration: none; }
 button:disabled { opacity: .5; cursor: default; }
 button.primary {
   background: var(--accent); border-color: var(--accent); color: var(--accent-ink);

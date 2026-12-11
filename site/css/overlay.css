@@ -273,18 +273,45 @@ body {
 .results .next { color: var(--muted); font-size: 15px; }
 .pause p { color: var(--muted); font-size: 16px; }
 
-/* команды на экране — на полу перед перилами */
+/* команды на экране — бронзовая полка внизу арены (12.12, просьба автора «красиво задизайнить»): золотая кромка с
+   ромбом посередине, слева ярлык «в чат», команды — ровной сеткой плашек в два ряда (--cols ставит view.js) */
 .commands {
-  position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; height: 54px; padding: 4px 12px;
-  display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 3px 14px;
-  background: linear-gradient(rgba(30, 16, 10, .55), rgba(30, 16, 10, .9));
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; height: 58px; padding: 6px 10px 5px;
+  display: flex; align-items: stretch; gap: 10px;
+  background: linear-gradient(rgba(38, 22, 13, .88), rgba(18, 10, 6, .96));
+  border-top: 2px solid #b8862e; box-shadow: inset 0 1px 0 rgba(255, 224, 150, .35), 0 -6px 14px rgba(0, 0, 0, .35);
 }
-.command { display: inline-flex; align-items: baseline; gap: 5px; white-space: nowrap; }
+.commands::before {
+  content: ''; position: absolute; left: 50%; top: -6px; width: 9px; height: 9px; margin-left: -5px; transform: rotate(45deg);
+  background: linear-gradient(135deg, #ffe08a, #c98a12); box-shadow: 0 0 0 2px #2a1a0c, 0 0 8px rgba(255, 200, 90, .6);
+}
+.commands-title {
+  flex: none; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 0 10px 0 4px;
+  border-right: 1px solid rgba(240, 180, 76, .3); color: #e6b54a; font: 900 10.5px/1.15 "Segoe UI", system-ui, sans-serif;
+  letter-spacing: .12em; text-transform: uppercase; text-align: center;
+}
+.commands-title svg { width: 15px; height: 15px; margin-bottom: 2px; color: #f0b44c; }
+.commands-list { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.commands-row { flex: 1; min-height: 0; display: flex; gap: 5px; }
+.commands-row .command { flex: 1 1 auto; }
+.commands-list.one { justify-content: center; }
+.commands-list.one .commands-row { flex: none; height: 28px; justify-content: center; gap: 10px; }
+.commands-list.one .command { flex: none; }
+.command {
+  min-width: 0; display: flex; align-items: center; gap: 5px; padding: 0 6px 0 3px; border-radius: 7px; white-space: nowrap;
+  background: linear-gradient(rgba(255, 226, 170, .09), rgba(0, 0, 0, .18)); box-shadow: inset 0 0 0 1px rgba(240, 180, 76, .26);
+}
 .command code {
-  padding: 1px 7px; border-radius: 6px; background: var(--accent); color: var(--accent-ink);
-  font: 800 13.5px/1.35 "Segoe UI", system-ui, sans-serif;
+  flex: none; padding: 0 6px; border-radius: 5px; color: #2a1a04;
+  background: linear-gradient(#ffe7a0, #f0b44c 55%, #d39320); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), 0 1px 0 #6b4106;
+  font: 800 12.5px/1.45 "Segoe UI", system-ui, sans-serif; text-shadow: 0 1px 0 rgba(255, 240, 200, .45);
 }
-.command small { font-size: 13px; color: #f1e3cc; }
+.command kbd {
+  padding: 0 4px; border-radius: 4px; color: #ffe08a; background: rgba(240, 180, 76, .16);
+  box-shadow: inset 0 0 0 1px rgba(240, 180, 76, .45); font: 700 11.5px/1.3 "Segoe UI", system-ui, sans-serif;
+}
+.command small { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 12px; color: #f1e3cc; }
+.command.bet code { background: linear-gradient(#ffd0c8, #ff7a6a 55%, #d6281e); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), 0 1px 0 #5a0d08; }
 
 /* гача, кузня и точило — маленькие окна под потолком, каждое между колоннами своего пролёта (left и width ставит
    view.js по колоннам) */
