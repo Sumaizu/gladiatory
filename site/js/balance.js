@@ -7,7 +7,7 @@ export const LEVEL_MAX = 99;
 // сила, ловкость и выносливость примерно равны по пользе на всех уровнях
 export const HP_BASE = 200;
 export const HP_PER_LEVEL = 3;
-export const HP_PER_VIT = 25;
+export const HP_PER_VIT = 40;
 export const DAMAGE_BASE = 12;
 export const DAMAGE_PER_STR = 2;
 export const SPREAD = 0.15;
@@ -18,17 +18,21 @@ export const HASTE_SOFT = 15;
 // ловкость ускоряет и бег: +RUN_PER_AGI к скорости за очко
 export const RUN_PER_AGI = 0.02;
 export const DODGE_BASE = 0.05;
-export const DODGE_PER_AGI = 0.021;
+export const DODGE_PER_AGI = 0.031;
 export const DODGE_MAX = 0.35;
 export const CRIT_BASE = 0.05;
 export const CRIT_PER_AGI = 0.007;
 export const CRIT_HIT = 1.75;
+// ловкость, кроме шанса крита, прибавляет и силу крита: +CRIT_HIT_PER_AGI к множителю за очко
+export const CRIT_HIT_PER_AGI = 0.03;
+// сила, кроме урона, прибавляет крит: CRIT_PER_STR за очко
+export const CRIT_PER_STR = 0.015;
 
 export const STATS = [
 // команды — коротко: сил, лов, вын (полные слова тоже понимаем)
-  { id: 'str', name: 'Сила', command: 'сил', words: ['сил', 'сила'], text: '+' + DAMAGE_PER_STR + ' к урону' },
+  { id: 'str', name: 'Сила', command: 'сил', words: ['сил', 'сила'], text: '+' + DAMAGE_PER_STR + ' к урону и +1,5% к криту' },
   { id: 'agi', name: 'Ловкость', command: 'лов', words: ['лов', 'ловкость'],
-    text: 'быстрее бьёт и бегает, чаще уворачивается и критует (сверх потолка уворота — ещё больше крита)' },
+    text: 'быстрее бьёт и бегает, чаще уворачивается и критует, крит сильнее (сверх потолка уворота — ещё больше крита)' },
   { id: 'vit', name: 'Выносливость', command: 'вын', words: ['вын', 'выносливость'], text: '+' + HP_PER_VIT + ' к здоровью' },
 ];
 
@@ -55,31 +59,47 @@ export const REWARD = {
 
 export const xpNeed = (level) => Math.round(40 * Math.pow(level, 1.4));
 
+// легендарный доспех прибавляет случайную характеристику (она записана на вещи, item.stat): шлем и сапоги +1,
+// поножи +2, броня +3; божественный — ещё +1
+export const GEAR_STAT = { head: 1, feet: 1, legs: 1, body: 2, divine: 1 };
+export const itemStat = (item) => (item && item.kind === 'armor' && item.stat && (item.rarity === 'legendary' || item.rarity === 'divine')
+  ? { id: item.stat, n: (GEAR_STAT[item.slot] || 0) + (item.rarity === 'divine' ? GEAR_STAT.divine : 0) } : null);
+// характеристика бойца вместе с прибавкой от вещей
+export function statOf(g, id) {
+  let n = g[id] || 0;
+  if (g.gear) for (const slot of Object.keys(g.gear)) {
+    const bonus = itemStat(g.gear[slot]);
+    if (bonus && bonus.id === id) n += bonus.n;
+  }
+  return n;
+}
+
 // might — множитель здоровья и урона: у львов и у парагона в его испытании; у остальных гладиаторов его нет
 export function maxHp(g) {
-  return (HP_BASE + HP_PER_LEVEL * (g.level - 1) + HP_PER_VIT * g.vit) * (g.might || 1);
+  return (HP_BASE + HP_PER_LEVEL * (g.level - 1) + HP_PER_VIT * statOf(g, 'vit')) * (g.might || 1);
 }
 
 // виды оружия из гачи. rate — во сколько раз реже удар, dmg — множитель урона, reach — дальность,
 // hands: 2 — щит не работает, cleave — бьёт всех в секторе: arc градусов, на reach досягаемостей вперёд, pierce — какую долю брони копьё пробивает в ближнем бою, throwPierce — брошенное, throw — множитель урона броска,
 // shieldBreak — с каким шансом отбитый щитом удар раскалывает щит, miss — прибавка к промаху, bleed — шанс пустить кровь
 // любым попаданием (не только критом),
-// stun — шанс оглушить при попадании на time секунд, disarm — шанс выбить у врага оружие из рук,
+// stun — шанс оглушить при попадании на time секунд, disarm — шанс выбить у врага оружие из рук (и на daze секунд
+// оглушить: стоит и тупит, прежде чем бежать за оружием),
 // anim — сколько секунд длится замах на экране (тяжёлое — дольше; удар приходится примерно на треть замаха)
 export const WEAPON_TYPES = {
   fists: { name: 'кулаки', gender: 'p', rate: 0.85, dmg: 0.6, reach: 0.85, crit: 0, hands: 1, anim: 0.3 },
-  sword: { name: 'меч', gender: 'm', rate: 0.9, dmg: 1.15, reach: 1, crit: 0, hands: 1, anim: 0.42 },
-  greatsword: { name: 'двуручный меч', gender: 'm', rate: 1.5, dmg: 2.2, reach: 1.1, crit: 0.1, hands: 2,
-    cleave: { reach: 1.5, arc: 100 }, anim: 0.7 },
+  sword: { name: 'меч', gender: 'm', rate: 0.9, dmg: 1.2, reach: 1, crit: 0, hands: 1, anim: 0.42 },
+  greatsword: { name: 'двуручный меч', gender: 'm', rate: 1.5, dmg: 2.6, reach: 1.1, crit: 0.1, hands: 2, pierce: 0.2,
+    cleave: { reach: 1.5, arc: 160 }, anim: 0.7 },
   claws: { name: 'когти', gender: 'p', rate: 0.95, dmg: 1.15, reach: 1.2, crit: 0.1, hands: 2, anim: 0.3 },
   spear: { name: 'копьё', gender: 'n', rate: 1.1, dmg: 1.3, reach: 1.5, crit: 0, hands: 1, pierce: 0.2, throw: 1.7, throwPierce: 0.5, anim: 0.42 },
-  axe: { name: 'секира', gender: 'f', rate: 1.5, dmg: 2.05, reach: 1.05, crit: 0.05, hands: 2, shieldBreak: 0.5, bleed: 0.25,
+  axe: { name: 'секира', gender: 'f', rate: 1.5, dmg: 2.3, reach: 1.05, crit: 0.05, hands: 2, pierce: 0.2, shieldBreak: 0.5, bleed: 0.2,
     anim: 0.65 },
-  hammer: { name: 'молот', gender: 'm', rate: 1.5, dmg: 2.75, reach: 1, crit: 0, hands: 2, miss: 0.12,
+  hammer: { name: 'молот', gender: 'm', rate: 1.5, dmg: 2.9, reach: 1, crit: 0, hands: 2, pierce: 0.25, miss: 0.08,
     stun: { chance: 0.35, time: 1.5 }, anim: 0.75 },
-  trident: { name: 'трезубец', gender: 'm', rate: 1.05, dmg: 1.2, reach: 1.4, crit: 0, hands: 1, disarm: 0.15, anim: 0.45 },
+  trident: { name: 'трезубец', gender: 'm', rate: 1.05, dmg: 1.2, reach: 1.4, crit: 0, hands: 1, disarm: 0.15, daze: 1, anim: 0.45 },
   // рапира: тонкий длинный прямой клинок — бьёт слабо, но очень часто, и легко пускает кровь
-  rapier: { name: 'рапира', gender: 'f', rate: 0.65, dmg: 0.56, reach: 1.15, crit: 0.05, hands: 1, bleed: 0.12, anim: 0.3 },
+  rapier: { name: 'рапира', gender: 'f', rate: 0.65, dmg: 0.56, reach: 1.15, crit: 0.05, hands: 1, pierce: 0.25, bleed: 0.12, anim: 0.3 },
 };
 // без оружия — кулаки
 export const typeOf = (g) => (g.weapon ? WEAPON_TYPES[g.weapon.type] || WEAPON_TYPES.sword : WEAPON_TYPES.fists);
@@ -91,11 +111,11 @@ export const sandUp = (g) => g.sand > 0 && !g.shield && !(g.nets > 0) && !twoHan
 // вторая рука: щит, сеть или мешок с песком. Занята или в руках двуручник — ничего из этого гача не даёт
 export const offhandFree = (g) => !g.shield && !(g.nets > 0) && !(g.sand > 0) && !twoHanded(g);
 // принял на щит удар, который был бы критом, — щит ломается в critBreaks раз чаще
-export const SHIELD = { block: 0.5, breaks: 0.2, critBreaks: 2 };
+export const SHIELD = { block: 0.4, breaks: 0.2, critBreaks: 2 };
 // сеть многоразовая: после броска reload секунд на то, чтобы её подобрать, и шанс tear, что она порвётся.
 // Бросают с range (шанс chance в секунду) — пока сближаются, почти всегда успевают; а вплотную тоже, но реже (close).
 // Попал — держит stun секунд, а бросивший добивает эту цель и не убегает, пока она на ногах
-export const NET = { stun: 3, range: [50, 170], chance: 3.75, close: 0.75, speed: 320, focus: 6, max: 1, reload: 10, tear: 0.15 };
+export const NET = { stun: 2.5, range: [50, 170], chance: 3.75, close: 0.75, speed: 320, focus: 6, max: 1, reload: 10, tear: 0.15 };
 // cool — сколько секунд после подбора копьё нельзя метнуть снова; копьё метают в израненного беглеца (low), а ещё —
 // в цель дальше far: каждую секунду с шансом farChance. Брошенное копьё критует в critMult раз чаще, но промахивается
 // на miss чаще (прибавка к увороту цели)
@@ -114,29 +134,39 @@ export const GROUND = { chance: 0.6, better: 1.1, closer: 2, half: 0.5, reach: 1
   offhand: 2.5, near: 160, own: 3 };
 
 // урон оружия от редкости: простое из кузни ×1, божественное ×2,4; сверху заточка
-export const WEAPON_MULT = { plain: 1, common: 1.12, rare: 1.25, mythic: 1.42, epic: 1.62, legendary: 1.85, divine: 2.4 };
-// заточка в кузне: +1 … +max, каждая ступень +step к множителю урона (+10 — вдвое); шанс успеха chance·fall^ступень,
+// божественное — легендарное ×1,5
+export const WEAPON_MULT = { plain: 1, common: 1.12, rare: 1.25, mythic: 1.42, epic: 1.62, legendary: 1.85, divine: 2.775 };
+// заточка в кузне: +1 … +max, каждая ступень +step к множителю урона (+10 — вдвое); шанс успеха chance·fall^ступень·boost
+// (не больше 100%), и каждая неудача на этой ступени прибавляет ещё pity (чистыми процентами) до успеха;
 // при неудаче оружие ломается с шансом breaks
-export const SHARPEN = { price: 100, max: 10, step: 0.1, chance: 0.9, fall: 0.8, breaks: 0.25 };
+export const SHARPEN = { price: 100, max: 10, step: 0.1, chance: 0.9, fall: 0.8, boost: 1.5, pity: 0.1, breaks: 0.2 };
 export const weaponMult = (item) => (item ? (WEAPON_MULT[item.rarity] || 1) * (1 + SHARPEN.step * (item.sharp || 0)) : 1);
 
 // скрытая сила: у каждого с самого начала DAMAGE_BASE (характеристика «сила» при этом 0), каждое очко силы
 // прибавляет DAMAGE_PER_STR. Урон — скрытая сила × множитель вида оружия × множитель редкости и заточки
-export const forceOf = (g) => DAMAGE_BASE + DAMAGE_PER_STR * (g.str || 0);
+export const forceOf = (g) => DAMAGE_BASE + DAMAGE_PER_STR * statOf(g, 'str');
 export function damageOf(g) {
   return forceOf(g) * typeOf(g).dmg * weaponMult(g.weapon) * (g.might || 1);
 }
 
 // множитель скорости бега от ловкости
-export const runOf = (g) => 1 + RUN_PER_AGI * (g.agi || 0);
+export const runOf = (g) => 1 + RUN_PER_AGI * statOf(g, 'agi');
 
-export const attackEvery = (g) => ATTACK_EVERY * typeOf(g).rate / (1 + HASTE_PER_AGI * g.agi / (1 + g.agi / HASTE_SOFT));
-export const dodgeOf = (g) => Math.min(DODGE_MAX, DODGE_BASE + DODGE_PER_AGI * g.agi);
+export const attackEvery = (g) => {
+  const agi = statOf(g, 'agi');
+  return ATTACK_EVERY * typeOf(g).rate / (1 + HASTE_PER_AGI * agi / (1 + agi / HASTE_SOFT));
+};
+export const dodgeOf = (g) => Math.min(DODGE_MAX, DODGE_BASE + DODGE_PER_AGI * statOf(g, 'agi'));
 // ловкость сверх потолка уворота уходит в крит: каждое такое очко даёт ещё CRIT_OVERCAP крита
 export const AGI_CAP = Math.ceil((DODGE_MAX - DODGE_BASE) / DODGE_PER_AGI);
 export const CRIT_OVERCAP = 0.007;
-export const critOf = (g) => CRIT_BASE + CRIT_PER_AGI * g.agi + CRIT_OVERCAP * Math.max(0, (g.agi || 0) - AGI_CAP)
-  + typeOf(g).crit;
+export const critOf = (g) => {
+  const agi = statOf(g, 'agi');
+  return CRIT_BASE + CRIT_PER_AGI * agi + CRIT_OVERCAP * Math.max(0, agi - AGI_CAP) + CRIT_PER_STR * statOf(g, 'str')
+    + typeOf(g).crit;
+};
+// во сколько раз крит сильнее обычного удара
+export const critHitOf = (g) => CRIT_HIT + CRIT_HIT_PER_AGI * statOf(g, 'agi');
 // доспех из гачи режет входящий урон на свой процент
 // снаряжение по слотам: share — какая доля «брони» редкости приходится на вещь; вместе режут урон, но не больше ARMOR_CAP
 export const ARMOR_SLOTS = {
@@ -146,12 +176,20 @@ export const ARMOR_SLOTS = {
   feet: { name: 'сапоги', gender: 'p', share: 0.3, label: 'Ноги' },
 };
 export const SLOT_IDS = Object.keys(ARMOR_SLOTS);
-export const ARMOR_CAP = 0.6;
+// вместе режут урон не больше ARMOR_CAP; каждая божественная вещь режет ещё DIVINE_ARMOR сверх потолка
+// (в остальном божественный доспех — как легендарный)
+export const ARMOR_CAP = 0.5;
+export const DIVINE_ARMOR = 0.05;
 export const emptyGear = () => ({ head: null, body: null, legs: null, feet: null });
 export const armorOf = (g) => {
-  let sum = 0;
-  for (const slot of SLOT_IDS) if (g.gear && g.gear[slot]) sum += g.gear[slot].power;
-  return Math.min(ARMOR_CAP, sum / 100);
+  let sum = 0, divine = 0;
+  for (const slot of SLOT_IDS) {
+    const item = g.gear && g.gear[slot];
+    if (!item) continue;
+    sum += item.power;
+    if (item.rarity === 'divine') divine++;
+  }
+  return Math.min(ARMOR_CAP, sum / 100) + DIVINE_ARMOR * divine;
 };
 
 // чем больше бойцов на арене, тем щедрее награда
@@ -167,7 +205,7 @@ export function deathChance(base, overkill, hpMax) {
   return Math.min(0.9, base * (1 + OVERKILL.weight * Math.min(1, Math.max(0, overkill) / Math.max(1, hpMax))));
 }
 
-// добили критом — гибнет в CRIT_KILL раз чаще (как с кровотечением)
+// добили критом — гибнет в CRIT_KILL раз чаще (как с кровотечением; 11.12 пробовали 2 — автор вернул 1,5)
 export const CRIT_KILL = 1.5;
 
 // крит с шансом chance (а секира и рапира — и обычным попаданием) пускает кровь на time секунд: раненый всё это время
@@ -201,7 +239,7 @@ export const AFK_ROUNDS = 3;
 
 // грубая боевая сила: урон в секунду и сколько урона боец выдержит (с бронёй, уклонением и щитом)
 export function powerOf(g) {
-  const dps = damageOf(g) * (1 + critOf(g) * (CRIT_HIT - 1)) / attackEvery(g);
+  const dps = damageOf(g) * (1 + critOf(g) * (critHitOf(g) - 1)) / attackEvery(g);
   const ehp = maxHp(g) / (1 - armorOf(g)) / (1 - dodgeOf(g)) / (shieldUp(g) ? 1 - SHIELD.block : 1);
   return { dps, ehp };
 }
@@ -227,8 +265,10 @@ export const PIT = {
 // «Стенка на стенку»: выпадает так же часто, как «все против всех» (остаток после ямы и дуэли делится пополам, по 33%).
 // Команды — случайные, но поровну (при нечётном числе лишний — в случайную команду). Награды как в обычном бою:
 // победившей команде больше, проигравшей меньше, а устоявшим на ногах — ещё больше
+// spawn — где появляются команды: красные у левого края, синие у правого, от spawn[0] до spawn[1] полуширины арены от центра
 export const TEAMS = {
   share: 0.5,
+  spawn: [0.4, 0.76],
   colors: { red: '#ff5a4f', blue: '#5aa8ff' },
   names: { red: 'красные', blue: 'синие' },
   reward: {
@@ -242,28 +282,24 @@ export const TEAMS = {
 // больше лучшей не дальше чем на near от мощи первого). bet секунд на ставки «1» (левый) и «2» (правый), потом бой без
 // смертей. Обоим xp опыта, победителю perBet монет за каждую ставку против него, угадавшим — prize монет
 // парагон: дорос до level и провёл не меньше fights боёв (чтобы не копили уровни афк-тренировкой) —
-// следующий бой выходит один против всех: сети его не берут, а здоровье и урон в этом бою — ×boost.
+// следующий бой выходит один против всех: сети его не берут, а здоровье и урон в этом бою — ×boost; любым оружием он
+// задевает всех перед собой, как двуручником (11.12, просьба автора).
 // Выжившим против него — много опыта.
-// Сам он после боя, как бы тот ни кончился, получает парагон и начинает заново: за каждый парагон
-// +points к стартовым очкам характеристик и +coins к стартовому золоту
-// После red обычных парагонов идут красные: флажок красный, счёт с 1; на старте неизменно +redStart (очки и монеты),
-// а за каждый красный — ещё +redCoins монет
+// Сам он после боя, как бы тот ни кончился, получает парагон и начинает заново: за каждый парагон +coins к стартовому
+// золоту (очков характеристик парагон больше не даёт; красных парагонов больше нет — флажок всегда золотой)
 // досрочное испытание (early): весь доспех и оружие божественные, горит огонёк и не меньше 20 боёв — уровень не важен
-export const PARAGON = { level: 10, fights: 30, points: 1, coins: 10, boost: 2, red: 10, redStart: { points: 10, coins: 100 },
-  redCoins: 10, early: { fights: 20 },
+export const PARAGON = { level: 10, fights: 30, coins: 10, boost: 2, early: { fights: 20 },
   reward: { standing: { xp: 160, coins: 40 }, beaten: { xp: 120, coins: 30 }, perKo: { xp: 20, coins: 10 } } };
 
-// стартовые очки и монеты за парагон: обычные — по points и coins за каждый, красные — redStart и redCoins за каждый
-export function paragonStart(paragon) {
-  if (paragon <= PARAGON.red) return { points: PARAGON.points * paragon, coins: PARAGON.coins * paragon };
-  return { points: PARAGON.redStart.points, coins: PARAGON.redStart.coins + PARAGON.redCoins * (paragon - PARAGON.red) };
-}
-// как показать парагон: красный ли и какая цифра на флажке
-export const paragonFlag = (paragon) => (paragon > PARAGON.red ? { red: true, n: paragon - PARAGON.red } : { red: false, n: paragon });
+// стартовое золото за парагон: coins за каждый; очков характеристик — нет
+export const paragonStart = (paragon) => ({ points: 0, coins: PARAGON.coins * paragon });
+// как показать парагон: флажок всегда золотой, на нём — число парагонов
+export const paragonFlag = (paragon) => ({ red: false, n: paragon });
 
 export function pitStrength(n) {
   const [from, to] = PIT.grow, part = Math.max(0, Math.min(1, (n - from) / (to - from)));
   return PIT.strength[0] + (PIT.strength[1] - PIT.strength[0]) * part;
 }
 
-export const DUEL = { chance: 0.23, near: 0.05, bet: 30, xp: 150, perBet: 30, prize: 100, gap: 170 };
+// most — до скольких на сторону (1×1, 2×2, 3×3 поровну, сколько хватает людей), row — шаг столбика стороны по высоте
+export const DUEL = { chance: 0.23, near: 0.05, bet: 30, xp: 150, perBet: 30, prize: 100, gap: 170, most: 3, row: 82 };

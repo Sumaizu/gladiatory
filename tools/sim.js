@@ -24,15 +24,32 @@ function stats(level, build = { str: 1, agi: 1, vit: 1 }) {
   return { str, agi, vit: total - str - agi };
 }
 
+// главная характеристика сборки (для легендарных доспехов); поровну — случайно по кругу не берём, а сила
+const mainStat = (build) => {
+  if (!build) return 'str';
+  const top = Math.max(build.str, build.agi, build.vit);
+  return build.str === top ? 'str' : build.agi === top ? 'agi' : 'vit';
+};
+
 // боец: уровень, сборка, оружие (тип и редкость), доспехи (редкость на все слоты или null), вторая рука
 function kit(spec, random) {
   const s = stats(spec.level || 5, spec.build);
+  // rarity 'divine' — легендарное, ставшее божественным; sharp — заточка
   const weapon = spec.weapon === null ? null
-    : Object.assign(makeItem(() => 0.5, 'weapon', rarity(spec.rarity || 'rare'), spec.weapon || 'sword'));
+    : Object.assign(makeItem(() => 0.5, 'weapon', rarity(spec.rarity === 'divine' ? 'legendary' : spec.rarity || 'rare'), spec.weapon || 'sword'),
+      spec.rarity === 'divine' ? { rarity: 'divine' } : {}, spec.sharp ? { sharp: spec.sharp } : {});
   const gear = { head: null, body: null, legs: null, feet: null };
-  if (spec.armor) for (const slot of SLOTS) gear[slot] = makeItem(() => 0.5, 'armor', rarity(spec.armor), slot);
-  return Object.assign({ level: spec.level || 5, weapon, gear, shield: false, nets: 0, sand: 0 }, s,
-    spec.hand === 'shield' ? { shield: true } : spec.hand === 'net' ? { nets: 1 } : spec.hand === 'sand' ? { sand: 1 } : {},
+  // armor 'divine' — легендарные доспехи, ставшие божественными; характеристика доспеха — armorStat (по умолчанию как сборка)
+  if (spec.armor) {
+    for (const slot of SLOTS) {
+      const item = makeItem(() => 0.5, 'armor', rarity(spec.armor === 'divine' ? 'legendary' : spec.armor), slot);
+      if (spec.armor === 'divine') item.rarity = 'divine';
+      if (item.stat) item.stat = spec.armorStat || mainStat(spec.build);
+      gear[slot] = item;
+    }
+  }
+  return Object.assign({ level: spec.level || 5, weapon, gear, shield: false, nets: 0 }, s,
+    spec.hand === 'shield' ? { shield: true } : spec.hand === 'net' ? { nets: 1 } : {},
     spec.extra || {});
 }
 
@@ -76,6 +93,17 @@ function duel(a, b, n = 200, seed = 1) {
   return wins / n;
 }
 
+const ONE = ['sword', 'spear', 'trident', 'rapier'];
+const BUILDS = { сила: { str: 1, agi: 0, vit: 0 }, ловкость: { str: 0, agi: 1, vit: 0 }, выносл: { str: 0, agi: 0, vit: 1 },
+  поровну: { str: 1, agi: 1, vit: 1 }, 'сил 2:1:1': { str: 2, agi: 1, vit: 1 }, 'лов 2:1:1': { str: 1, agi: 2, vit: 1 },
+  'вын 2:1:1': { str: 1, agi: 1, vit: 2 }, 'сил+лов': { str: 1, agi: 1, vit: 0 }, 'сил+вын': { str: 1, agi: 0, vit: 1 },
+  'лов+вын': { str: 0, agi: 1, vit: 1 } };
+const TIERS = [[5, 'rare', null], [10, 'epic', 'rare'], [20, 'legendary', 'epic']];
+// как в игре: одноручному — щит или сеть
+const real = (spec, i = 0) => Object.assign({ hand: ONE.includes(spec.weapon) ? (i % 2 ? 'net' : 'shield') : 'none' }, spec);
+// доля побед a против каждого из соперников (по n боёв), среднее
+const versus = (a, rivals, n, seed) => rivals.reduce((sum, b, k) => sum + duel(real(a, k), real(b, k + 1), n, seed + k * 101), 0) / rivals.length;
+
 const pct = (x) => (x * 100).toFixed(0).padStart(4) + '%';
 const pad = (text, n) => String(text).padEnd(n);
 
@@ -108,11 +136,11 @@ const EXPERIMENTS = {
     }
     return out;
   },
-  // как в игре: у одноручного во второй руке щит, сеть или мешок (по очереди), у двуручного — ничего
+  // как в игре: у одноручного во второй руке щит или сеть (по очереди), у двуручного — ничего
   real() {
-    const out = [], ONE = ['sword', 'spear', 'trident', 'rapier'], HANDS = ['shield', 'net', 'sand'];
+    const out = [], HANDS = ['shield', 'net'];
     const spec = (type, level, rare, armor, i) => ({ level, weapon: type, rarity: rare, armor,
-      hand: ONE.includes(type) ? HANDS[i % 3] : 'none' });
+      hand: ONE.includes(type) ? HANDS[i % 2] : 'none' });
     for (const [level, rare, armor] of [[3, 'common', null], [6, 'mythic', 'rare'], [12, 'legendary', 'epic']]) {
       out.push('', `Как в игре, 1 на 1 — ${level} ур., ${rare}, доспехи ${armor || 'нет'}; одноручным — вещь во вторую руку:`);
       out.push(pad('', 12) + TYPES.map((t) => pad(t, 11)).join('') + 'среднее');
@@ -159,28 +187,28 @@ const EXPERIMENTS = {
       pad('', 12) + 'чемпион    устоял     нокаутов за бой',
       ...TYPES.map((t) => pad(t, 12) + pad(pct(champ[t] / n), 11) + pad(pct(stand[t] / (n * 2)), 11) + (kos[t] / (n * 2)).toFixed(2))];
   },
-  // вторая рука: меч с щитом / сетью / мешком против меча с пустой рукой и против двуручных
+  // вторая рука: меч с щитом / сетью против меча с пустой рукой и против двуручных
   hands() {
     const out = ['', 'Вторая рука, 1 на 1, 6 ур., оружие mythic, доспехи rare (доля побед):'];
     const base = { level: 6, rarity: 'mythic', armor: 'rare' };
     out.push(pad('', 18) + ['sword', 'greatsword', 'axe', 'hammer', 'trident'].map((t) => pad('vs ' + t, 15)).join(''));
-    for (const hand of ['none', 'shield', 'net', 'sand']) {
+    for (const hand of ['none', 'shield', 'net']) {
       const me = Object.assign({ weapon: 'sword', hand }, base);
       out.push(pad('меч + ' + hand, 18) + ['sword', 'greatsword', 'axe', 'hammer', 'trident']
         .map((t) => pad(pct(duel(me, Object.assign({ weapon: t }, base), 160)), 15)).join(''));
     }
-    // мешок в свалке: 12 бойцов с мечами, у троих — мешок, у троих — щит, у троих — сеть
-    const share = { none: [0, 0], shield: [0, 0], net: [0, 0], sand: [0, 0] }, n = 150;
+    // в свалке: 12 мечников, у четверых — щит, у четверых — сеть
+    const share = { none: [0, 0], shield: [0, 0], net: [0, 0] }, n = 150;
     for (let i = 0; i < n; i++) {
-      const hands = ['none', 'shield', 'net', 'sand'];
-      const specs = Array.from({ length: 12 }, (_, k) => Object.assign({ weapon: 'sword', hand: hands[(k + i) % 4] }, base));
+      const hands = ['none', 'shield', 'net'];
+      const specs = Array.from({ length: 12 }, (_, k) => Object.assign({ weapon: 'sword', hand: hands[(k + i) % 3] }, base));
       const { rows } = battle(specs, { seed: 500 + i * 13 });
       rows.forEach((r, k) => {
         share[specs[k].hand][0] += r.fate === 'fight' ? 1 : 0;
         share[specs[k].hand][1]++;
       });
     }
-    out.push('', 'В свалке из 12 мечников (по трое с каждой второй рукой) — доля устоявших:');
+    out.push('', 'В свалке из 12 мечников (по четверо с каждой второй рукой) — доля устоявших:');
     for (const [hand, [ok, all]] of Object.entries(share)) out.push(pad(hand, 12) + pct(ok / all));
     return out;
   },
@@ -199,6 +227,96 @@ const EXPERIMENTS = {
           : duel({ level, build: builds[a], weapon: 'sword', rarity: rare, armor }, { level, build: builds[b], weapon: 'sword', rarity: rare, armor }, 120)));
         out.push(pad(a, 11) + row.map((x) => pad(pct(x), 11)).join('') + pct(row.reduce((s, x) => s + x, 0) / row.length));
       }
+    }
+    return out;
+  },
+  // какая сборка лучше с каждым оружием: строка — оружие, столбец — сборка; доля побед против всех видов оружия
+  // со сборкой «поровну» (одноручным — щит или сеть). В конце — лучшие пары из всех
+  builds() {
+    const out = [], names = Object.keys(BUILDS), all = [];
+    for (const [level, rare, armor] of TIERS) {
+      out.push('', `Сборка × оружие — ${level} ур., оружие ${rare}, доспехи ${armor || 'нет'}; против всех видов оружия «поровну»:`);
+      out.push(pad('', 12) + names.map((t) => pad(t, 10)).join(''));
+      const rivals = TYPES.map((t) => ({ level, weapon: t, rarity: rare, armor, build: BUILDS.поровну }));
+      for (const type of TYPES) {
+        const row = names.map((b) => versus({ level, weapon: type, rarity: rare, armor, build: BUILDS[b] }, rivals, 30, 77 + level));
+        row.forEach((x, i) => all.push([level, type, names[i], x]));
+        out.push(pad(type, 12) + row.map((x) => pad(pct(x), 10)).join(''));
+      }
+    }
+    for (const level of TIERS.map((t) => t[0])) {
+      const top = all.filter((x) => x[0] === level).sort((a, b) => b[3] - a[3]).slice(0, 6);
+      out.push('', `Сильнейшие пары на ${level} ур.: ` + top.map(([, t, b, x]) => `${t} ${b} ${pct(x).trim()}`).join(', '));
+    }
+    return out;
+  },
+  // что даёт каждое улучшение: 10 ур., меч + щит, сборка 2:1:1 в силу, редкое оружие и доспехи — против такого же
+  gear() {
+    const base = { level: 10, weapon: 'sword', rarity: 'rare', armor: 'rare', build: BUILDS['сил 2:1:1'] };
+    const tries = [
+      ['оружие мифическое', { rarity: 'mythic' }], ['оружие эпическое', { rarity: 'epic' }],
+      ['оружие легендарное', { rarity: 'legendary' }], ['оружие божественное', { rarity: 'divine' }],
+      ['заточка +3', { sharp: 3 }], ['заточка +5', { sharp: 5 }], ['заточка +10', { sharp: 10 }],
+      ['доспехи мифические', { armor: 'mythic' }], ['доспехи эпические', { armor: 'epic' }],
+      ['доспехи легендарные', { armor: 'legendary' }], ['доспехи божественные', { armor: 'divine' }],
+      ['без доспехов', { armor: null }],
+      ['+1 уровень', { level: 11 }], ['+3 уровня', { level: 13 }], ['+5 уровней', { level: 15 }], ['−3 уровня', { level: 7 }],
+      ['всё легендарное', { rarity: 'legendary', armor: 'legendary' }],
+      ['всё божественное', { rarity: 'divine', armor: 'divine' }],
+      ['всё божеств. + заточка +5', { rarity: 'divine', armor: 'divine', sharp: 5 }],
+    ];
+    const out = ['', 'Что даёт улучшение — 10 ур., меч + щит, сил 2:1:1, оружие и доспехи rare; доля побед против такого же:'];
+    for (const [name, change] of tries) out.push(pad(name, 28) + pct(duel(real(Object.assign({}, base, change)), real(base), 200, 31)));
+    out.push('', 'Уровень против снаряжения — меч + щит, сил 2:1:1 (доля побед левого):');
+    const pairs = [
+      [{ level: 10, rarity: 'legendary', armor: 'legendary' }, { level: 15, rarity: 'rare', armor: 'rare' }, '10 ур. всё легенд. vs 15 ур. редкое'],
+      [{ level: 10, rarity: 'legendary', armor: 'legendary' }, { level: 20, rarity: 'rare', armor: 'rare' }, '10 ур. всё легенд. vs 20 ур. редкое'],
+      [{ level: 10, rarity: 'divine', armor: 'divine', sharp: 5 }, { level: 20, rarity: 'epic', armor: 'epic' }, '10 ур. божеств.+5 vs 20 ур. эпик'],
+      [{ level: 5, rarity: 'epic', armor: 'epic' }, { level: 10, rarity: 'common', armor: null }, '5 ур. эпик vs 10 ур. обычное без брони'],
+      [{ level: 20, rarity: 'legendary', armor: 'legendary', sharp: 5 }, { level: 20, rarity: 'divine', armor: 'divine' }, '20 ур. легенд.+5 vs 20 ур. божеств.'],
+    ];
+    for (const [a, b, name] of pairs) {
+      out.push(pad(name, 44) + pct(duel(real(Object.assign({ weapon: 'sword', build: BUILDS['сил 2:1:1'] }, a)),
+        real(Object.assign({ weapon: 'sword', build: BUILDS['сил 2:1:1'] }, b)), 200, 41)));
+    }
+    return out;
+  },
+  // оружие при топовом снаряжении: 20 ур., божественное оружие +5, божественные доспехи, сборка 2:1:1 в силу
+  top() {
+    const out = ['', 'Оружие на вершине — 20 ур., божественное +5, доспехи божественные, сил 2:1:1 (строка против столбца):'];
+    out.push(pad('', 12) + TYPES.map((t) => pad(t, 11)).join('') + 'среднее');
+    const spec = (t) => ({ level: 20, weapon: t, rarity: 'divine', sharp: 5, armor: 'divine', build: BUILDS['сил 2:1:1'] });
+    for (const a of TYPES) {
+      const row = TYPES.map((b, k) => (a === b ? 0.5 : duel(real(spec(a), k), real(spec(b), k + 1), 80, 5)));
+      out.push(pad(a, 12) + row.map((x) => pad(pct(x), 11)).join('') + pct(row.reduce((s, x) => s + x, 0) / row.length));
+    }
+    return out;
+  },
+  // испытание парагона по оружию: 10 ур., оружие эпическое, доспехи редкие, 2:1:1 в силу (одноручному — щит);
+  // толпа — вперемешку 3, 6 и 9 уровень, оружие по кругу; доля выстоявших
+  trial() {
+    const crowds = [[3, 'слабые'], [6, 'слабые'], [10, 'слабые'], [4, 'смесь'], [8, 'смесь'], [12, 'смесь']];
+    const out = ['', 'Испытание парагона по оружию (10 ур., эпик, доспехи rare, сил 2:1:1): выстоял ли он',
+      pad('', 12) + crowds.map(([n, kind]) => pad(n + ' ' + kind, 11)).join('') + 'среднее'];
+    const member = (k, i, kind) => {
+      const weapon = TYPES[(k + i) % TYPES.length];
+      const tier = kind === 'слабые' ? { level: 3, rarity: 'common' }
+        : [{ level: 3, rarity: 'common' }, { level: 6, rarity: 'mythic', armor: 'common' }, { level: 9, rarity: 'epic', armor: 'rare' }][(k + i) % 3];
+      return real(Object.assign({ weapon, build: BUILDS.поровну }, tier), k);
+    };
+    for (const type of TYPES) {
+      const row = crowds.map(([crowd, kind]) => {
+        let stood = 0;
+        const n = 100;
+        for (let i = 0; i < n; i++) {
+          const specs = [real({ level: 10, weapon: type, rarity: 'epic', armor: 'rare', build: BUILDS['сил 2:1:1'] }, i),
+            ...Array.from({ length: crowd }, (_, k) => member(k, i, kind))];
+          const { rows } = battle(specs, { mode: null, seed: 3000 + i * 11 + crowd, boss: 0 });
+          if (rows[0].fate === 'fight') stood++;
+        }
+        return stood / n;
+      });
+      out.push(pad(type, 12) + row.map((x) => pad(pct(x), 11)).join('') + pct(row.reduce((a, b) => a + b, 0) / row.length));
     }
     return out;
   },

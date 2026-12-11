@@ -26,7 +26,7 @@ export function demoGame(settings) {
       g.gear[slot] = Math.random() < 0.8 ? makeItem(Math.random, 'armor', rarity(pick(GOOD.slice(0, 5))), slot) : null;
     }
     const oneHand = ['sword', 'spear', 'trident', 'rapier'].includes(g.weapon.type);
-    if (oneHand) [() => { g.shield = true; }, () => { g.nets = 1; }, () => { g.sand = 1; }, () => {}][i % 4]();
+    if (oneHand) [() => { g.shield = true; }, () => { g.nets = 1; }, () => { g.ring = true; }, () => {}][i % 4]();
     g.amulet = i % 5 === 2;
     g.coins = 250 + Math.floor(Math.random() * 400);
   });

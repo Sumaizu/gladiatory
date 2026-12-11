@@ -1,13 +1,13 @@
 import { eq, no, ok, test } from './harness.js';
 import { playNote, reportPlay } from '../../site/js/stats.js';
 import { clean, fromQuery, toQuery } from '../../site/js/config.js';
-import { AGI_CAP, WEAPON_TYPES, CRIT_KILL, BLEED, dodgeOf, HP_PER_VIT, RUN_PER_AGI, runOf, TEAMS, DUEL, HIT_REWARD, KILL_REWARD, SKULL, FLAME, DEATHMATCH, EVENTS, paragonFlag, WEAPON_MULT, forceOf, weaponMult, PIT, POINTS_PER_LEVEL, PARAGON, NET, SAND, SHIELD, SPEAR, armorOf, ratingOf, attackEvery, critOf, damageOf, reachOf, REWARD, START_COINS, START_POINTS, deathChance, maxHp,
+import { AGI_CAP, WEAPON_TYPES, CRIT_KILL, BLEED, dodgeOf, HP_PER_VIT, RUN_PER_AGI, runOf, TEAMS, DUEL, HIT_REWARD, KILL_REWARD, SKULL, FLAME, DEATHMATCH, EVENTS, paragonFlag, WEAPON_MULT, forceOf, weaponMult, PIT, POINTS_PER_LEVEL, PARAGON, NET, SHIELD, ARMOR_CAP, DIVINE_ARMOR, GEAR_STAT, statOf, itemStat, HP_BASE, DODGE_PER_AGI, CRIT_HIT, CRIT_HIT_PER_AGI, critHitOf, SPEAR, armorOf, ratingOf, attackEvery, critOf, damageOf, reachOf, REWARD, START_COINS, START_POINTS, deathChance, maxHp,
   xpNeed } from '../../site/js/balance.js';
 import { starOf } from '../../site/js/stars.js';
 import { AFK_ROUNDS, END_DELAY, Game, MIN_FIGHTERS, RESULTS_TIME, ANTHEMS, Roster, SKIN_WEAPONS, newGladiator, plural, readableColor } from '../../site/js/engine.js';
-import { PLACES, POST_SPOTS, WARM_SPOTS, inArena } from '../../site/js/places.js';
+import { ARENA, PLACES, POST_SPOTS, WARM_SPOTS, inArena } from '../../site/js/places.js';
 import { DIVINE, OUTCOMES, PRICE, RARITIES, REFORGE, SHARPEN, TYPES, cleanItem, forgeSpin, rarityOf, sharpChance, SHOW_TIME, SPIN_TIME,
-  spin } from '../../site/js/gacha.js';
+  spin, itemText, makeItem } from '../../site/js/gacha.js';
 
 const SETTINGS = clean({ ludus: 60, battle: 90, death: 0 });
 
@@ -742,6 +742,8 @@ test('копьё: в израненного беглеца метают, пот�
   a.cool = 0;
   a.retarget = 10;
   const spear = a.weapon;
+  no(g._canThrowSpear(a, b), 'ещё ни разу не ударил — не метает');
+  a.struck = true;
   g.step(0.05);
   ok(a.windup && a.anim === 'throw', 'замах перед броском');
   eq(a.weapon, spear, 'пока замахивается — копьё в руке');
@@ -901,7 +903,8 @@ test('инвентарь: броня падает в свой слот, слот
   g._prize(a, piece('head', 2, 'common'));
   eq(a.gear.head.power, 4, 'хуже — выброшено');
   g._prize(a, piece('body', 60, 'legendary'));
-  eq(armorOf(a), 0.6, 'не больше потолка');
+  eq(armorOf(a), ARMOR_CAP, 'не больше потолка');
+  eq(ARMOR_CAP, 0.5);
   const random = rng(4), slots = new Set();
   for (let i = 0; i < 3000; i++) {
     const r = spin(random, { weapon: { type: 'sword' }, shield: true });
@@ -912,12 +915,12 @@ test('инвентарь: броня падает в свой слот, слот
 
 test('инвентарь: старое сохранение с одним доспехом переезжает в слот «тело»', () => {
   const memory = new Memory();
-  memory.setItem('k', JSON.stringify({ alive: { x: { name: 'X', armor: { rarity: 'epic', power: 19 } } } }));
+  memory.setItem('k', JSON.stringify({ alive: { x: { name: 'X', armor: { rarity: 'epic', power: 15 } } } }));
   const r = new Roster(memory, 'k');
-  eq(r.get('x').gear.body, { kind: 'armor', slot: 'body', rarity: 'epic', power: 19 });
+  eq(r.get('x').gear.body, { kind: 'armor', slot: 'body', rarity: 'epic', power: 15 });
   const g = game({ roster: r });
   const [x] = join(g, 'X');
-  eq(armorOf(x), 0.19);
+  eq(armorOf(x), 0.15);
   x.gear.feet = { kind: 'armor', slot: 'feet', rarity: 'rare', power: 2 };
   g.stop();
   eq(new Roster(memory, 'k').get('x').gear.feet.power, 2);
@@ -1039,9 +1042,10 @@ test('Дуэль: первый случайный, противник — бли
 test('Дуэль: двое — слева и справа, 30 секунд ставок, остальные ждут в лудусе', () => {
   const g = game({ mode: 'duel' });
   const all = join(g, 'A', 'B', 'C', 'D', 'E');
+  g.duelSize = 1;
   g.next();
   eq(g.fighters.length, 2);
-  const { left, right } = g.duel;
+  const [left] = g.duel.left, [right] = g.duel.right;
   ok(left.x < right.x, 'первый слева');
   eq(g.timer, DUEL.bet);
   const others = all.filter((m) => m !== left && m !== right);
@@ -1061,11 +1065,108 @@ test('Дуэль: двое — слева и справа, 30 секунд ст�
   ok(g.timer > DUEL.bet, 'идёт бой');
 });
 
+test('Дуэль: 1×1, 2×2 и 3×3 поровну, если хватает людей; стороны ровные по мощи, первая слева', () => {
+  const sizes = { 1: 0, 2: 0, 3: 0 };
+  for (let i = 0; i < 300; i++) {
+    const g = game({ mode: 'duel' });
+    g.random = rng(100 + i);
+    join(g, 'A', 'B', 'C', 'D', 'E', 'F', 'G');
+    g.next();
+    const { left, right } = g.duel;
+    eq(left.length, right.length);
+    sizes[left.length]++;
+    for (const m of left) ok(m.x < ARENA.cx, 'левые слева');
+    for (const m of right) ok(m.x > ARENA.cx, 'правые справа');
+  }
+  for (const k of [1, 2, 3]) ok(sizes[k] > 70, JSON.stringify(sizes));
+  // людей на 2×2 нет — только 1×1
+  for (let i = 0; i < 30; i++) {
+    const g = game({ mode: 'duel' });
+    g.random = rng(7 + i);
+    join(g, 'A', 'B', 'C');
+    g.next();
+    eq([g.duel.left.length, g.duel.right.length], [1, 1]);
+  }
+  // стороны собраны ровно: сильный и слабый против двух средних
+  const g = game({ mode: 'duel' });
+  const [a, b, c, d] = join(g, 'A', 'B', 'C', 'D');
+  Object.assign(a, { str: 20, vit: 20, level: 10, weapon: weapon('sword') });
+  Object.assign(b, { str: 10, vit: 10, level: 6, weapon: weapon('sword') });
+  Object.assign(c, { str: 10, vit: 10, level: 6, weapon: weapon('sword') });
+  const [l, r] = g._duelTeams([a, b, c, d], 2);
+  const together = (x, y) => l.includes(x) === l.includes(y);
+  ok(together(a, d) && together(b, c), l.map((m) => m.name) + ' против ' + r.map((m) => m.name));
+});
+
+test('Дуэль 2×2: дерутся только с чужой стороной, побеждает сторона, где больше устоявших; угадавшим по 100', () => {
+  const g = game({ mode: 'duel', settings: { death: 100 } });
+  const all = join(g, 'A', 'B', 'C', 'D', 'E', 'F');
+  g.duelSize = 2;
+  g.next();
+  const { left, right } = g.duel;
+  eq([left.length, right.length], [2, 2]);
+  no(g._enemy(left[0], left[1]), 'свои — не враги');
+  ok(g._enemy(left[0], right[1]));
+  const others = all.filter((m) => !left.includes(m) && !right.includes(m));
+  g.feed(others[0].name, '1', { login: others[0].login });
+  g.feed(others[1].name, '2', { login: others[1].login });
+  const coins = new Map(all.map((m) => [m.login, m.coins]));
+  g.next();
+  // правые пали оба — бой кончен, выиграли левые
+  for (const m of right) {
+    m.hp = -1;
+    g._knockOut(m, left[0]);
+  }
+  ok(g.endIn !== null, 'одна сторона пала — бой кончен');
+  fight(g);
+  const r = g.results;
+  eq(r.winners.sort(), left.map((m) => m.login).sort());
+  no(r.rows.some((row) => row.fate === 'dead'), 'на дуэли не гибнут');
+  eq(r.bettors.map((b) => b.login), [others[0].login]);
+  eq(g.members.get(others[0].login).coins, coins.get(others[0].login) + DUEL.prize);
+});
+
+test('Стенка: красные появляются слева, синие справа, лицом к чужим', () => {
+  for (let i = 0; i < 20; i++) {
+    const g = game({ mode: 'teams' });
+    g.random = rng(50 + i);
+    join(g, 'A', 'B', 'C', 'D', 'E', 'F', 'G');
+    g.next();
+    for (const m of g.fighters) {
+      if (m.team === 'red') ok(m.x < ARENA.cx - ARENA.rx * 0.35 && m.face === 1, 'красный слева ' + m.x);
+      else ok(m.x > ARENA.cx + ARENA.rx * 0.35 && m.face === -1, 'синий справа ' + m.x);
+    }
+  }
+});
+
+test('гача: доспех редкостью выше надевается, даже если по силе вышел вровень со своим', () => {
+  const g = game();
+  const [a] = join(g, 'A');
+  a.gear.legs = { kind: 'armor', slot: 'legs', rarity: 'epic', power: 9 };
+  const same = { kind: 'item', item: { kind: 'armor', slot: 'legs', rarity: 'legendary', power: 9 } };
+  g._prize(a, same);
+  ok(same.equipped, 'легендарные 9 вместо эпических 9');
+  eq(a.gear.legs.rarity, 'legendary');
+  const weaker = { kind: 'item', item: { kind: 'armor', slot: 'legs', rarity: 'legendary', power: 9 } };
+  a.gear.legs = { kind: 'armor', slot: 'legs', rarity: 'legendary', power: 10 };
+  g._prize(a, weaker);
+  no(weaker.equipped, 'той же редкости — только если крепче');
+  const lower = { kind: 'item', item: { kind: 'armor', slot: 'legs', rarity: 'epic', power: 11 } };
+  g._prize(a, lower);
+  no(lower.equipped, 'редкостью ниже — не надевает');
+});
+
+test('сила прибавляет крит: +1,5% за очко', () => {
+  const at = (str) => critOf({ agi: 0, str, weapon: weapon('sword') });
+  ok(Math.abs(at(5) - at(0) - 0.075) < 1e-9);
+});
+
 test('Дуэль: никто не гибнет, обоим опыт, победителю монеты за ставки против, угадавшим по 100', () => {
   const g = game({ mode: 'duel', settings: { death: 100 } });
   const all = join(g, 'A', 'B', 'C', 'D', 'E', 'F');
+  g.duelSize = 1;
   g.next();
-  const { left, right } = g.duel;
+  const [left] = g.duel.left, [right] = g.duel.right;
   const others = all.filter((m) => m !== left && m !== right);
   others.forEach((m, i) => g.feed(m.name, i < 3 ? '1' : '2', { login: m.login }));
   const coins = new Map(all.map((m) => [m.login, m.coins]));
@@ -1208,6 +1309,7 @@ test('копьё после подбора метают снова не рань
   b.y = a.y;
   b.hp = 1;
   b.fleeT = 2;
+  a.struck = true;
   ok(g._canThrowSpear(a, b));
   // копьё лежит у ног — подбирает
   const spear = a.weapon;
@@ -1223,8 +1325,8 @@ test('копьё после подбора метают снова не рань
   ok(g._canThrowSpear(a, b));
 });
 
-test('щит блокирует половину ударов, ломается в 20% блоков, отбитый крит — 40%', () => {
-  eq([SHIELD.block, SHIELD.breaks, SHIELD.breaks * SHIELD.critBreaks], [0.5, 0.2, 0.4]);
+test('щит блокирует 40% ударов, ломается в 20% блоков, отбитый крит — 40%', () => {
+  eq([SHIELD.block, SHIELD.breaks, SHIELD.breaks * SHIELD.critBreaks], [0.4, 0.2, 0.4]);
 });
 
 test('божественный амулет: 3% в гаче, второй не выпадает, пока есть первый', () => {
@@ -1414,7 +1516,7 @@ test('парагон: после боя получает парагон и на�
   const fresh = g.members.get('a');
   ok(fresh !== a);
   eq([fresh.level, fresh.paragon, fresh.points, fresh.coins, fresh.amulet, fresh.weapon],
-    [1, 1, START_POINTS + PARAGON.points, START_COINS + PARAGON.coins, true, null], 'выстоял — с божественным амулетом');
+    [1, 1, START_POINTS, START_COINS + PARAGON.coins, true, null], 'выстоял — с божественным амулетом; очков парагон не даёт');
   eq(fresh.fights, 0, 'бои для следующего парагона считаются заново');
   eq(g.results.mode, 'paragon');
   eq(g.results.ascended.paragon, 1);
@@ -1439,7 +1541,7 @@ test('парагон остаётся за игроком и после смер
   again.open();
   again.feed('A', 'привет', { login: 'a' });
   const b = again.members.get('a');
-  eq([b.paragon, b.points, b.coins], [2, START_POINTS + 2 * PARAGON.points, START_COINS + 2 * PARAGON.coins]);
+  eq([b.paragon, b.points, b.coins], [2, START_POINTS, START_COINS + 2 * PARAGON.coins]);
 });
 
 test('парагон только тем, кто провёл хотя бы ' + PARAGON.fights + ' боёв — афк-тренировкой не накопить', () => {
@@ -1654,14 +1756,15 @@ test('испытание парагона: сети его не берут, зд
   g._net(b, a);
   ok(!(a.stunT > 0), 'сеть не держит');
   fight(g);
+  // выстоял — начинает заново; пал — погиб (в испытании насмерть)
   const fresh = g.members.get('a');
-  ok(!fresh.might && fresh.str === 0);
+  ok(!fresh || !fresh.might && fresh.str === 0);
 });
 
 
 
 
-test('двуручник: сектор 100° в сторону цели и в полтора маха длиной', () => {
+test('двуручник: сектор 160° в сторону цели и в полтора маха длиной', () => {
   const g = game();
   const [a, t, far, side, tooFar] = join(g, 'A', 'T', 'Far', 'Side', 'TooFar');
   g.next();
@@ -1671,14 +1774,14 @@ test('двуручник: сектор 100° в сторону цели и в п
   t.x = 400 + reach * 0.9; t.y = 350;
   const at = (v, deg, dist) => { v.x = 400 + Math.cos(deg * Math.PI / 180) * dist; v.y = 350 + Math.sin(deg * Math.PI / 180) * dist; };
   at(far, 45, reach * 1.45);
-  at(side, 55, reach * 0.8);
+  at(side, 85, reach * 0.8);
   at(tooFar, 0, reach * 1.6);
   for (const v of [t, far, side, tooFar]) v.agi = 0;
   g.random = always(0.5);
   const hp = new Map([t, far, side, tooFar].map((v) => [v, v.hp]));
   g._swing(a, t, [a, t, far, side, tooFar]);
   ok(t.hp < hp.get(t) && far.hp < hp.get(far), 'цель и тот, что в секторе на полтора маха, задеты');
-  eq([side.hp, tooFar.hp], [hp.get(side), hp.get(tooFar)], 'сбоку за 50° и дальше полутора махов — целы');
+  eq([side.hp, tooFar.hp], [hp.get(side), hp.get(tooFar)], 'сбоку за 80° и дальше полутора махов — целы');
 });
 
 test('короткие команды характеристик: сил, лов, вын', () => {
@@ -1708,7 +1811,7 @@ test('ловкость ускоряет бег: +' + RUN_PER_AGI * 100 + '% за
 
 const legendary = (kind, extra) => Object.assign({ kind, rarity: 'legendary', power: 16 }, extra);
 
-test('убил гладиатора насмерть — легендарное оружие становится божественным (×' + DIVINE.mult + '), гача его не меняет', () => {
+test('убил гладиатора насмерть — легендарное оружие становится божественным, гача его не меняет', () => {
   const g = game({ settings: { death: 100 } });
   const [a, b, c] = join(g, 'A', 'B', 'C');
   a.weapon = legendary('weapon', { type: 'sword' });
@@ -1721,7 +1824,8 @@ test('убил гладиатора насмерть — легендарное 
   eq(a.gear.body.rarity, 'legendary', 'сперва оружие, доспех ждёт следующего убийства');
   c.hp = -5;
   g._knockOut(c, a);
-  eq([a.gear.body.rarity, a.gear.body.power], ['divine', 39]);
+  eq([a.gear.body.rarity, a.gear.body.power], ['divine', 26], 'сила та же, что у легендарного');
+  ok(['str', 'agi', 'vit'].includes(a.gear.body.stat), 'у божественного доспеха — характеристика');
   eq(rarityOf('divine').color, DIVINE.color);
   const r = { kind: 'item', item: { kind: 'weapon', type: 'greatsword', rarity: 'legendary', power: 99 } };
   g._prize(a, r);
@@ -1775,7 +1879,7 @@ test('гача поднимает редкость своего оружия: в
 test('гача: оружие выпадает только своего вида; с легендарного оружия и доспеха они больше не выпадают', () => {
   const random = rng(5);
   const owner = { weapon: { type: 'trident', rarity: 'rare' }, gear: { head: { rarity: 'legendary' } }, shield: true, nets: 0,
-    sand: 0, amulet: false };
+    amulet: false };
   const kinds = new Set(), slots = new Set();
   for (let i = 0; i < 4000; i++) {
     const r = spin(random, owner);
@@ -1790,7 +1894,7 @@ test('гача: оружие выпадает только своего вида
     no(r.item && r.item.kind === 'weapon', 'божественное оружие не выпадает');
   }
   // всё легендарное, вторая рука занята, амулет есть — выпадать нечему: крутка не идёт и монеты целы
-  const full = { weapon: { type: 'sword', rarity: 'legendary' }, shield: true, nets: 0, sand: 0, amulet: true,
+  const full = { weapon: { type: 'sword', rarity: 'legendary' }, shield: true, nets: 0, amulet: true, ring: true,
     gear: { head: { rarity: 'legendary' }, body: { rarity: 'divine' }, legs: { rarity: 'legendary' }, feet: { rarity: 'legendary' } } };
   eq(spin(random, full), null);
   const g = game({ settings: { ludus: 900 } });
@@ -1801,55 +1905,41 @@ test('гача: оружие выпадает только своего вида
   eq([g.spinNow, g.spins.length, a.coins], [null, 0, 100]);
 });
 
-test('гача: с одноручным оружием и пустой второй рукой щит, сеть и мешок с песком выпадают по 20%', () => {
+test('гача: с одноручным оружием и пустой второй рукой щит и сеть выпадают по 20%, мешка с песком нет', () => {
   const share = (owner) => {
     const random = rng(9), counts = {};
     for (let i = 0; i < 30000; i++) {
       const r = spin(random, owner);
       counts[r.kind] = (counts[r.kind] || 0) + 1;
     }
-    return ['shield', 'net', 'sand', 'amulet'].map((kind) => (counts[kind] || 0) / 30000);
+    return ['shield', 'net', 'sand', 'amulet', 'ring'].map((kind) => (counts[kind] || 0) / 30000);
   };
-  const free = { shield: false, nets: 0, sand: 0, amulet: false };
+  const free = { shield: false, nets: 0, amulet: false, ring: false };
   for (const type of ['sword', 'spear', 'trident']) {
-    const [sh, net, sand, am] = share(Object.assign({ weapon: { type } }, free));
-    ok([sh, net, sand].every((x) => Math.abs(x - 0.2) < 0.02) && Math.abs(am - 0.03) < 0.01, type + ': ' + [sh, net, sand, am]);
+    const [sh, net, sand, am, ring] = share(Object.assign({ weapon: { type } }, free));
+    ok([sh, net].every((x) => Math.abs(x - 0.2) < 0.02) && sand === 0 && Math.abs(am - 0.03) < 0.01 && Math.abs(ring - 0.03) < 0.01,
+      type + ': ' + [sh, net, sand, am, ring]);
   }
   for (const type of ['greatsword', 'axe', 'hammer']) {
     eq(share(Object.assign({ weapon: { type } }, free)).slice(0, 3), [0, 0, 0], type + ' — никогда');
   }
   eq(share(Object.assign({ weapon: { type: 'sword' } }, free, { shield: true })).slice(0, 3), [0, 0, 0], 'рука занята — никогда');
-  eq(share(Object.assign({ weapon: { type: 'sword' } }, free, { sand: 1 })).slice(0, 3), [0, 0, 0], 'мешок в руке — тоже');
+  eq(OUTCOMES.some((o) => o.id === 'sand'), false, 'мешка с песком в гаче нет');
 });
 
 test('кузня: выковал или перековал двуручное — вещь из второй руки пропадает', () => {
   const g = game();
   const [a, b, c] = join(g, 'A', 'B', 'C');
-  for (const [m, hand] of [[a, { shield: true }], [b, { nets: 1 }], [c, { sand: 1 }]]) {
+  for (const [m, hand] of [[a, { shield: true }], [b, { nets: 1 }]]) {
     Object.assign(m, { weapon: weapon('sword') }, hand);
     const result = { kind: 'reroll', type: 'axe', rarity: 'rare' };
     g._prize(m, result);
-    eq([m.weapon.type, m.weapon.rarity, m.shield, m.nets, m.sand, result.offhandLost], ['axe', 'rare', false, 0, 0, true], m.name);
+    eq([m.weapon.type, m.weapon.rarity, m.shield, m.nets, result.offhandLost], ['axe', 'rare', false, 0, true], m.name);
   }
   // одноручное — щит остаётся
   Object.assign(a, { weapon: weapon('sword'), shield: true });
   g._prize(a, { kind: 'reroll', type: 'trident', rarity: 'rare' });
   eq([a.weapon.type, a.shield], ['trident', true]);
-});
-
-test('гача: мешок с песком — во вторую руку, только если она свободна', () => {
-  const g = game();
-  const [a, b] = join(g, 'A', 'B');
-  const r1 = { kind: 'sand' };
-  g._prize(a, r1);
-  eq([a.sand, r1.equipped], [1, true]);
-  ok(g.lines.some((l) => l.text === 'A берёт мешок с песком' && l.kind === 'sand'));
-  b.shield = true;
-  const r2 = { kind: 'sand' };
-  g._prize(b, r2);
-  eq([b.sand, r2.equipped], [0, false]);
-  g._prize(a, { kind: 'net' });
-  eq(a.nets, 0, 'рука занята мешком — сеть не берётся');
 });
 
 test('секира раскалывает щит куда чаще меча', () => {
@@ -1874,8 +1964,8 @@ test('молот бьёт реже и мажет чаще, зато оглуша
   g.next();
   a.weapon = weapon('hammer');
   b.agi = 0;
-  // промах: уворот 5% + молот 12% — 0.15 мимо
-  g.random = queue(0.15);
+  // промах: уворот 5% + молот 8% — 0.11 мимо
+  g.random = queue(0.11);
   const hp = b.hp;
   g._attack(a, b);
   eq(b.hp, hp, 'молот промахнулся');
@@ -1897,6 +1987,7 @@ test('трезубец выбивает оружие: оно летит на п�
   g.random = queue(0.99, 0.99, 0.5, 0.01);
   g._attack(a, b);
   eq(b.weapon, null, 'выбили');
+  ok(b.stunT >= 1 && b.dazed, 'на секунду дезориентирован — стоит на месте');
   ok(g.projectiles.some((p) => p.kind === 'fling' && p.item === sword));
   g.random = rng(3);
   for (let i = 0; i < 20 * 3 && !g.ground.length; i++) g._stepProjectiles(0.05);
@@ -1970,11 +2061,10 @@ test('упавший роняет оружие и вещи; после боя в
   const axeB = b.weapon = weapon('axe', 9);
   c.weapon = weapon('sword', 3);
   a.shield = true;
-  c.sand = 1;
   g.next();
   g._knockOut(b, c);
   ok(g.ground.some((it) => it.item === axeB), 'секира на песке');
-  // A подбирает чужую секиру, теряет щит (раскололся), C бросает мешок
+  // A подбирает чужую секиру, теряет щит (раскололся)
   const it = g.ground.find((x) => x.item === axeB);
   g._pick(a, it);
   eq([a.weapon, a.weaponOf], [axeB, 'b']);
@@ -1984,14 +2074,12 @@ test('упавший роняет оружие и вещи; после боя в
   g._attack(c, a);
   a.weapon = axeB;
   eq(a.shield, false, 'щит раскололся');
-  g._throw(c, a, 'sand');
-  eq(c.sand, 0);
   // в бою в хранилище — своё
   g.roster.put(a);
   eq(g.roster.data.get('a').weapon.type, 'sword');
   g.random = rng(4);
   g._endBattle();
-  eq([a.weapon, a.shield, b.weapon, c.sand], [swordA, false, axeB, 0]);
+  eq([a.weapon, a.shield, b.weapon], [swordA, false, axeB]);
   eq(g.ground.length, 0);
 });
 
@@ -2076,9 +2164,11 @@ const until = (g, done, seconds = 60) => {
 const idle = (g) => !g.forgeNow && !g.forging.length && !g.spinNow && !g.spins.length;
 
 test('заточка: «улучшить» за 100 монет у точила, +1 за удачную; шанс падает, +10 — урон втрое', () => {
-  eq(sharpChance(0), SHARPEN.chance);
+  eq([sharpChance(0), sharpChance(1)], [1, 1], 'с полуторным шансом +1 и +2 — наверняка');
+  ok(Math.abs(sharpChance(4) - SHARPEN.chance * SHARPEN.boost * SHARPEN.fall ** 4) < 1e-9, 'вполтора раза выше прежнего');
   ok(Math.abs(sharpChance(5) / sharpChance(4) - SHARPEN.fall) < 1e-9, 'шанс падает в геометрической прогрессии');
   ok(sharpChance(9) < 0.2);
+  ok(Math.abs(sharpChance(6, 2) - sharpChance(6) - 0.2) < 1e-9, 'две неудачи на ступени — +20% чистыми');
   const blade = { kind: 'weapon', type: 'sword', rarity: 'rare', sharp: 10 };
   ok(Math.abs(weaponMult(blade) - 2 * WEAPON_MULT.rare) < 1e-9, '+10 — вдвое');
   const g = game({ settings: { ludus: 900 } });
@@ -2094,7 +2184,8 @@ test('заточка: «улучшить» за 100 монет у точила, 
   eq([a.weapon.sharp, a.coins, a.place], [2, 50, 'train']);
 });
 
-test('заточка: неудача — оружие цело, но с шансом 25% ломается; дальше +10 не точится', () => {
+test('заточка: неудача — оружие цело, следующая на 10% вернее, но с шансом 20% ломается; дальше +10 не точится', () => {
+  eq(SHARPEN.breaks, 0.2);
   const g = game();
   const [a] = join(g, 'A');
   a.weapon = Object.assign(weapon('axe'), { sharp: 6 });
@@ -2103,7 +2194,17 @@ test('заточка: неудача — оружие цело, но с шанс
   const miss = g._roll(a, { kind: 'sharpen' });
   eq([miss.ok, miss.broke, miss.to], [false, false, 6]);
   g._prize(a, miss);
-  eq(a.weapon.sharp, 6, 'не вышло — заточка та же');
+  eq([a.weapon.sharp, a.weapon.fails], [6, 1], 'не вышло — заточка та же, неудача копится');
+  g.random = seq(0.99, 0.9);
+  const again = g._roll(a, { kind: 'sharpen' });
+  ok(Math.abs(again.chance - sharpChance(6) - SHARPEN.pity) < 1e-9, 'шанс +10%');
+  g._prize(a, again);
+  eq(a.weapon.fails, 2);
+  g.random = seq(0.01);
+  const up = g._roll(a, { kind: 'sharpen' });
+  g._prize(a, up);
+  eq([a.weapon.sharp, a.weapon.fails], [7, undefined], 'вышло — неудачи сброшены');
+  a.weapon = Object.assign(weapon('axe'), { sharp: 6 });
   g.random = seq(0.99, SHARPEN.breaks - 0.01);
   const broke = g._roll(a, { kind: 'sharpen' });
   ok(broke.broke);
@@ -2254,51 +2355,14 @@ test('личные скины: кузня и перековка дают тол�
   eq([g.forging.length, j.coins], [0, REFORGE.price]);
 });
 
-test('мешок с песком бросают, только когда у самого меньше половины здоровья; слепота — на ' + SAND.time + ' с', () => {
-  const thrown = (part) => {
-    const g = game();
-    const [a, b] = join(g, 'A', 'B');
-    g.next();
-    Object.assign(a, { weapon: weapon('sword'), sand: 1, x: 300, y: 360 });
-    Object.assign(b, { x: 420, y: 360, stunT: 100 });
-    a.hp = maxHp(a) * part;
-    g.random = () => 0.01;
-    g._stepBattle(0.5);
-    return a.sand === 0;
-  };
-  no(thrown(0.9), 'здоровья много — держит');
-  ok(thrown(0.4), 'меньше половины — бросает');
-  eq(SAND.time, 10);
-});
-
-test('мешок с песком слепит врагов вокруг цели (своих в стенке — нет), слепой мажет чаще', () => {
-  const g = game({ mode: 'teams' });
-  const all = join(g, 'A', 'B', 'C', 'D');
-  g.next();
-  const [a] = all;
-  const mates = all.filter((m) => m.team === a.team), foes = all.filter((m) => m.team !== a.team);
-  for (const m of all) {
-    m.x = 400;
-    m.y = 300;
-  }
-  a.x = 200;
-  g._sand(a, 400, 300);
-  ok(foes.every((m) => m.blindT === SAND.time), 'враги ослепли');
-  ok(mates.every((m) => !(m.blindT > 0)), 'свои — нет');
-  const blind = foes[0], target = mates[mates.length - 1];
-  target.agi = 0;
-  g.random = queue(0.3);
-  const hp = target.hp;
-  g._attack(blind, target);
-  eq(target.hp, hp, 'слепой промахнулся');
-});
-
 test('копейщик может метнуть копьё и в далёкую цель, а в ближнюю — нет', () => {
   const g = game();
   const [a, b] = join(g, 'A', 'B');
   g.next();
   a.weapon = weapon('spear');
   g.random = () => 0;
+  no(g._canThrowFar(a, b, SPEAR.far + 20, 0.05), 'в начале боя, ещё не ударив, — не метает');
+  a.struck = true;
   ok(g._canThrowFar(a, b, SPEAR.far + 20, 0.05), 'далеко — может');
   no(g._canThrowFar(a, b, SPEAR.far - 20, 0.05), 'близко — бьёт в руках');
   a.spearCool = 1;
@@ -2316,7 +2380,7 @@ test('ловкость сверх потолка уворота даёт бол�
 });
 
 test('выносливость: +' + HP_PER_VIT + ' здоровья за очко', () => {
-  eq(maxHp({ level: 1, vit: 1 }) - maxHp({ level: 1, vit: 0 }), 25);
+  eq(maxHp({ level: 1, vit: 1 }) - maxHp({ level: 1, vit: 0 }), 40);
 });
 
 test('испытание парагона: от критов не убегает, кровотечения нет, а его жертвы гибнут как обычно', () => {
@@ -2347,7 +2411,7 @@ test('сеть бросают и вплотную, не только издал�
   join(g, 'A', 'B', 'C');
   g.next();
   g.next();
-  const { left, right } = g.duel;
+  const [left] = g.duel.left, [right] = g.duel.right;
   left.nets = 1;
   left.shield = false;
   left.weapon = weapon('sword');
@@ -2380,7 +2444,7 @@ test('добили критом — гибнет в ' + CRIT_KILL + ' раза �
     return dead / 6000;
   };
   const plain = rate(false), hard = rate(true);
-  ok(hard / plain > 1.35 && hard / plain < 1.65, plain + ' → ' + hard);
+  ok(hard / plain > CRIT_KILL - 0.2 && hard / plain < CRIT_KILL + 0.2, plain + ' → ' + hard);
 });
 
 test('брошенное копьё: крит вдвое чаще, но промах на 20% чаще', () => {
@@ -2559,7 +2623,7 @@ test('бой насмерть по вызову: «вызов @ник», «да�
   g.feed('B', 'да', { login: 'b' });
   eq([g.challenge, g.nextMode], [null, 'deathmatch']);
   g.next();
-  eq([g.mode, g.duel.death, g.duel.left, g.duel.right], ['deathmatch', true, a, b]);
+  eq([g.mode, g.duel.death, g.duel.left, g.duel.right], ['deathmatch', true, [a], [b]]);
   g.next();
   b.hp = -1;
   g._knockOut(b, a);
@@ -2612,7 +2676,7 @@ test('события: лев выходит из ворот и бьёт всех
 
 test('гача: амулет всегда 3%; если кроме амулета выпасть нечему — «ничего»', () => {
   const random = rng(31);
-  const full = { weapon: { type: 'sword', rarity: 'legendary' }, shield: true, nets: 0, sand: 0, amulet: false,
+  const full = { weapon: { type: 'sword', rarity: 'legendary' }, shield: true, nets: 0, amulet: false, ring: true,
     gear: { head: { rarity: 'legendary' }, body: { rarity: 'legendary' }, legs: { rarity: 'legendary' }, feet: { rarity: 'legendary' } } };
   const count = (owner) => {
     const n = {};
@@ -2630,12 +2694,12 @@ test('гача: амулет всегда 3%; если кроме амулета
   eq(spin(random, Object.assign({}, full, { amulet: true })), null, 'амулет уже есть и выпасть нечему — крутки нет');
 });
 
-test('красный парагон: после 10 — красный флажок со счётом с 1; на старте +10 очков и +100 монет, и +10 монет за каждый', () => {
+test('парагон: красных нет — флажок всегда золотой; на старте только +10 монет за каждый, очков не прибавляет', () => {
   const at = (p) => newGladiator('x', 'X', '#ffffff', 0, p);
-  eq([at(10).points, at(10).coins], [START_POINTS + 10, START_COINS + 100]);
-  eq([at(11).points, at(11).coins], [START_POINTS + 10, START_COINS + 110]);
-  eq([at(13).points, at(13).coins], [START_POINTS + 10, START_COINS + 130]);
-  eq([paragonFlag(10), paragonFlag(11), paragonFlag(13)], [{ red: false, n: 10 }, { red: true, n: 1 }, { red: true, n: 3 }]);
+  eq([at(1).points, at(1).coins], [START_POINTS, START_COINS + 10]);
+  eq([at(10).points, at(10).coins], [START_POINTS, START_COINS + 100]);
+  eq([at(13).points, at(13).coins], [START_POINTS, START_COINS + 130]);
+  eq([paragonFlag(10), paragonFlag(11), paragonFlag(13)], [{ red: false, n: 10 }, { red: false, n: 11 }, { red: false, n: 13 }]);
 });
 
 test('рапира: часто, слабо и с кровью; секира пускает кровь и обычным ударом', () => {
@@ -2683,4 +2747,87 @@ test('бой насмерть отменяется, если кто-то из д
   g.next();
   g.next();
   ok(g.mode !== 'deathmatch', 'новый боец в бой насмерть не идёт');
+});
+
+test('кольцо: 3% в гаче, пока его нет; спасает оружие от поломки на заточке один раз и рассыпается', () => {
+  const random = rng(17), n = {};
+  for (let i = 0; i < 30000; i++) {
+    const r = spin(random, { weapon: { type: 'greatsword', rarity: 'rare' }, gear: {}, amulet: true, ring: false });
+    n[r.kind] = (n[r.kind] || 0) + 1;
+  }
+  ok(Math.abs(n.ring / 30000 - 0.03) < 0.006, 'кольцо ' + n.ring);
+  for (let i = 0; i < 3000; i++) no(spin(random, { weapon: { type: 'sword' }, gear: {}, ring: true }).kind === 'ring', 'второе не выпадает');
+  const g = game();
+  const [a] = join(g, 'A');
+  const prize = { kind: 'ring' };
+  g._prize(a, prize);
+  eq([a.ring, prize.equipped], [true, true]);
+  a.weapon = weapon('sword', 0);
+  a.weapon.sharp = 5;
+  const saved = { kind: 'sharpen', ok: false, broke: true };
+  g._prize(a, saved);
+  ok(a.weapon && a.weapon.sharp === 5 && saved.ringSaved && !a.ring, 'оружие цело, кольца нет');
+  eq(a.weapon.fails, 1, 'неудача копится');
+  g._prize(a, { kind: 'sharpen', ok: false, broke: true });
+  eq(a.weapon, null, 'без кольца — сломалось');
+  const memory = new Memory();
+  memory.setItem('k', JSON.stringify({ alive: { x: { name: 'X', ring: true } } }));
+  eq(new Roster(memory, 'k').get('x').ring, true, 'кольцо сохраняется');
+});
+
+test('легендарный доспех поднимает характеристику: шлем, поножи и сапоги +1, броня +2, божественный ещё +1', () => {
+  eq(GEAR_STAT, { head: 1, feet: 1, legs: 1, body: 2, divine: 1 });
+  const piece = (slot, rarity, stat) => ({ kind: 'armor', slot, rarity, power: 5, stat });
+  const g = { str: 2, agi: 0, vit: 1, gear: { head: piece('head', 'legendary', 'str'), body: piece('body', 'divine', 'str'),
+    legs: piece('legs', 'epic', 'vit'), feet: piece('feet', 'legendary', 'vit') } };
+  eq([statOf(g, 'str'), statOf(g, 'agi'), statOf(g, 'vit')], [2 + 1 + 3, 0, 1 + 1], 'эпический — без прибавки');
+  eq(maxHp(Object.assign({ level: 1 }, g)) - maxHp({ level: 1, vit: 1 }), 40, 'прибавка считается как своё очко');
+  eq(itemText(piece('body', 'legendary', 'agi')), 'Легендарная броня +5% брони, +2 к ловкости');
+  const random = rng(5), seen = new Set();
+  for (let i = 0; i < 200; i++) seen.add(makeItem(random, 'armor', RARITIES[RARITIES.length - 1]).stat);
+  eq(seen, new Set(['str', 'agi', 'vit']), 'из гачи — случайная');
+  no(makeItem(random, 'armor', RARITIES[0]).stat, 'у обычного — нет');
+  ok(['str', 'agi', 'vit'].includes(cleanItem({ rarity: 'legendary', power: 5, slot: 'head' }, 'armor').stat), 'старому легендарному — даём');
+});
+
+test('броня: не больше 50%, каждый божественный доспех ещё +5%; пара вещей до потолка не дотягивает', () => {
+  const top = (rarity, slot) => makeItem(() => 0.9999, 'armor', rarity, slot).power;
+  const leg = RARITIES[RARITIES.length - 1];
+  ok(armorOf({ gear: { body: { power: top(leg, 'body') }, legs: { power: top(leg, 'legs') } } }) < ARMOR_CAP, 'две лучшие — ниже потолка');
+  const full = { gear: {} };
+  for (const slot of ['head', 'body', 'legs', 'feet']) full.gear[slot] = { rarity: 'divine', power: 30 };
+  eq(armorOf(full), ARMOR_CAP + 4 * DIVINE_ARMOR);
+  eq(cleanItem({ rarity: 'divine', power: 39, slot: 'body' }, 'armor').power, top(leg, 'body'), 'старый божественный — не крепче легендарного');
+});
+
+test('ловкость: +3,1% уворота и +3% к силе крита за очко; божественное оружие — урон легендарного ×1,5', () => {
+  eq(DODGE_PER_AGI, 0.031);
+  ok(Math.abs(critHitOf({ agi: 10 }) - critHitOf({ agi: 0 }) - 0.3) < 1e-9);
+  ok(Math.abs(WEAPON_MULT.divine / WEAPON_MULT.legendary - 1.5) < 1e-9);
+  eq(WEAPON_TYPES.greatsword.cleave.arc, 160);
+  eq(WEAPON_TYPES.trident.daze, 1);
+});
+
+test('испытание парагона: любым оружием задевает всех перед собой, как двуручником', () => {
+  const might = (crowd, level) => {
+    const g = game({ mode: null });
+    const names = ['A', ...Array.from({ length: crowd }, (_, i) => 'X' + i)];
+    const all = join(g, ...names);
+    Object.assign(all[0], { level: PARAGON.level, fights: PARAGON.fights, weapon: weapon('sword') });
+    for (const m of all.slice(1)) Object.assign(m, { level, str: level, vit: level });
+    g.open();
+    g.next();
+    eq(g.boss, all[0]);
+    return [g, all];
+  };
+  const [g, all] = might(4, 3);
+  const [b, a2, side] = all;
+  b.x = 400; b.y = 300;
+  a2.x = 430; a2.y = 300;
+  side.x = 400 + Math.cos(1.2) * 40; side.y = 300 + Math.sin(1.2) * 40;
+  for (const v of all.slice(1)) v.agi = 0;
+  g.random = always(0.5);
+  const hp = [a2.hp, side.hp];
+  g._swing(b, a2, all);
+  ok(a2.hp < hp[0] && side.hp < hp[1], 'меч парагона задел и соседа');
 });

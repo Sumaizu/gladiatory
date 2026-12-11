@@ -1,8 +1,8 @@
-import { ARMOR_SLOTS, DEATHMATCH, SAND, SLOT_IDS, paragonFlag, STATS, TEAMS, armorOf, critOf, damageOf, maxHp, twoHanded, xpNeed } from './balance.js';
+import { ARMOR_SLOTS, DEATHMATCH, SAND, SLOT_IDS, paragonFlag, STATS, TEAMS, armorOf, critOf, damageOf, itemStat, maxHp, statOf, twoHanded, xpNeed } from './balance.js';
 import { PLAIN, RARITIES, REFORGE, SHARPEN, itemName, itemText, outcomeOf, rarityOf, spin } from './gacha.js';
 import { COLUMNS, FIELD_H, FIELD_W, DUMMIES, LUDUS_TOP, PLACES } from './places.js';
 import { FONT, drawCrowd, drawDummy, drawGladiator, drawGround, drawThrown, drawLabel, drawLudusLife, drawSigns, paintArena, paintLudus } from './draw.js';
-import { forgeTypes, plural } from './engine.js';
+import { forgeTypes, plural, sideName } from './engine.js';
 import { ambience, play, setSound } from './sound.js';
 import { OWN_SKINS, P, Pix } from './art.js';
 import { GEM_CYCLE, GLARE_CYCLE, HEART_CYCLE, RAINBOW_CYCLE, SNOW_CYCLE, starOf } from './stars.js';
@@ -245,13 +245,14 @@ const ICONS = {
   shield: '<svg viewBox="0 0 16 16"><path d="M8 0.8 14.4 2.8V8C14.4 11.6 11.6 14.2 8 15.6 4.4 14.2 1.6 11.6 1.6 8V2.8Z" fill="currentColor"/><path d="M8 2.6 12.8 4.1V8C12.8 10.7 10.8 12.7 8 13.9 5.2 12.7 3.2 10.7 3.2 8V4.1Z" fill="none" stroke="#1e140e" stroke-width=".9" opacity=".6"/><path d="M8 2.8V13.6M3.4 7.6H12.6" stroke="#1e140e" stroke-width="1.3" opacity=".45"/><circle cx="8" cy="7.6" r="1.7" fill="currentColor"/><circle cx="8" cy="7.6" r="1.7" fill="none" stroke="#1e140e" stroke-width=".8"/></svg>',
   net: '<svg viewBox="0 0 16 16"><defs><clipPath id="netclip"><circle cx="8" cy="8" r="6.4"/></clipPath></defs><g clip-path="url(#netclip)" stroke="currentColor" stroke-width="1" fill="none"><path d="M0 3.5 16 3.5M0 6.5 16 6.5M0 9.5 16 9.5M0 12.5 16 12.5M3.5 0 3.5 16M6.5 0 6.5 16M9.5 0 9.5 16M12.5 0 12.5 16"/></g><circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.4"/><g fill="currentColor"><circle cx="8" cy="1" r="1.1"/><circle cx="8" cy="15" r="1.1"/><circle cx="1" cy="8" r="1.1"/><circle cx="15" cy="8" r="1.1"/><circle cx="3" cy="3" r="1.1"/><circle cx="13" cy="3" r="1.1"/><circle cx="3" cy="13" r="1.1"/><circle cx="13" cy="13" r="1.1"/></g></svg>',
   amulet: '<svg viewBox="0 0 16 16"><path d="M4 1.5Q8 7 12 1.5" stroke="#d4af37" stroke-width="1.3" fill="none"/><path d="M8 5.5l4 4.5-4 4.5-4-4.5z" fill="currentColor"/><path d="M8 7.5l1.6 2.5L8 12z" fill="#ffd0d4" opacity=".7"/></svg>',
+  ring: '<svg viewBox="0 0 16 16"><circle cx="8" cy="10" r="4.6" fill="none" stroke="#d4af37" stroke-width="1.8"/><path d="M8 1.2l2.6 3-2.6 3-2.6-3z" fill="currentColor"/><path d="M8 2.4l1.2 1.8L8 5.4z" fill="#ffd0d4" opacity=".7"/></svg>',
   void: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="3 2"/></svg>',
 };
 // ширина окна барабана = ширина .fortune (312) минус отступы (20)
 const ROLL = { speed: 18, wait: 3, fade: 0.8 };
 const MODE_NAMES = { ffa: 'Все против всех', pit: 'Яма со львами', duel: 'Дуэль', paragon: 'Испытание парагона',
   teams: 'Стенка на стенку', deathmatch: 'Бой насмерть' };
-const MODE_HINTS = { ffa: '— каждый сам за себя', pit: '— все вместе против львов', duel: '— один на один, остальные ставят',
+const MODE_HINTS = { ffa: '— каждый сам за себя', pit: '— все вместе против львов', duel: '— 1×1, 2×2 или 3×3, остальные ставят',
   paragon: '— один против всех', teams: '— красные против синих', deathmatch: '— по вызову, павший погибнет' };
 // барабан: ячейка 24 и промежуток 3 (как в overlay.css); остановка — на ячейке stop
 const REEL = { cells: 30, stop: 25, size: 27, cell: 24 };
@@ -523,9 +524,9 @@ export class View {
       sound(e.kind === 'sharpen' ? 'grind' : e.kind === 'weapon' || e.kind === 'reroll' ? 'anvil' : 'reel');
     } else if (e.type === 'prize') {
       const r = e.result, rank = r.item ? RARITIES.findIndex((x) => x.id === r.item.rarity) : -1;
-      if (r.kind === 'sharpen') sound(r.ok ? (r.to >= 7 ? 'jackpot' : 'level') : r.broke ? 'shatter' : 'miss');
+      if (r.kind === 'sharpen') sound(r.ok ? (r.to >= 7 ? 'jackpot' : 'level') : r.ringSaved ? 'jackpot' : r.broke ? 'shatter' : 'miss');
       else if (r.kind === 'weapon' || r.kind === 'reroll') sound('coin');
-      else sound(rank >= 3 && r.equipped || r.kind === 'amulet' ? 'jackpot'
+      else sound(rank >= 3 && r.equipped || r.kind === 'amulet' || r.kind === 'ring' ? 'jackpot'
         : r.equipped || r.coins || r.kind === 'shield' || r.kind === 'net' ? 'coin' : 'miss');
     } else if (e.type === 'go') {
       sound(e.place === 'train' ? 'train' : 'step');
@@ -551,7 +552,7 @@ export class View {
     $('banner-title').textContent = duel ? (duel.betting ? (duel.death ? 'БОЙ НАСМЕРТЬ' : 'ДУЭЛЬ') : 'В БОЙ!') : pit ? 'ЯМА СО ЛЬВАМИ' : boss ? (game.early ? 'ДОСРОЧНОЕ ИСПЫТАНИЕ ПАРАГОНА' : 'ИСПЫТАНИЕ ПАРАГОНА')
       : teams ? 'СТЕНКА НА СТЕНКУ'
       : state === 'battle' ? 'В БОЙ!' : 'ЛУДУС';
-    $('banner-text').textContent = duel ? duel.left.name + ' против ' + duel.right.name
+    $('banner-text').textContent = duel ? sideName(duel.left) + ' против ' + sideName(duel.right)
       + (duel.betting ? ' · ставки ' + Math.ceil(game.timer) + ' с' : '')
       : teams ? 'Красные (' + reds + ') против синих (' + (people - reds) + ')'
       : boss ? boss.name + ' против всех · ' + (people - 1) + ' ' + plural(people - 1, 'гладиатор', 'гладиатора', 'гладиаторов')
@@ -771,7 +772,7 @@ export class View {
     const cards = new Set(game.cards.map((c) => c.login));
     const duel = scene === 'arena' && game.duel;
     for (const g of figures) {
-      const side = duel ? (g === duel.left ? 1 : g === duel.right ? 2 : 0) : 0;
+      const side = duel ? (duel.left.includes(g) ? 1 : duel.right.includes(g) ? 2 : 0) : 0;
       drawLabel(ctx, g, scene, cards.has(g.login), side ? { n: side, color: DUEL_COLORS[side] } : null);
     }
     if (duel && duel.betting) this._duelBets(ctx, game);
@@ -789,8 +790,9 @@ export class View {
   // пока идут ставки (бойцы стоят на местах), над ником — сколько уже поставили на каждого
   _duelBets(ctx, game) {
     const d = game.duel;
-    [[d.left, 1], [d.right, 2]].forEach(([g, side]) => {
-      const x = g.x, y = g.y - 108;
+    [[d.left, 1], [d.right, 2]].forEach(([list, side]) => {
+      const top = list.reduce((a, b) => (b.y < a.y ? b : a));
+      const x = top.x, y = top.y - 108;
       const text = 'ставок: ' + game.betsOn(side);
       ctx.font = '800 12px ' + FONT;
       ctx.textAlign = 'center';
@@ -1026,12 +1028,12 @@ export class View {
       if (game.notice) {
         node.append(el('span', 'warn', game.notice));
       } else if (duel && duel.betting) {
-        node.append(el('code', '', '1'), el('small', '', '— за ' + duel.left.name), el('code', '', '2'),
-          el('small', '', '— за ' + duel.right.name + ' · угадавшим по 100 монет'));
+        node.append(el('code', '', '1'), el('small', '', '— за ' + sideName(duel.left)), el('code', '', '2'),
+          el('small', '', '— за ' + sideName(duel.right) + ' · угадавшим по 100 монет'));
       } else if (duel && duel.death) {
-        node.append(el('b', 'death', 'Бой насмерть: ' + duel.left.name + ' против ' + duel.right.name + ' — павший погибнет'));
+        node.append(el('b', 'death', 'Бой насмерть: ' + sideName(duel.left) + ' против ' + sideName(duel.right) + ' — павший погибнет'));
       } else if (duel) {
-        node.append(el('small', '', 'Дуэль: ' + duel.left.name + ' против ' + duel.right.name + ' — никто не погибнет'));
+        node.append(el('small', '', 'Дуэль: ' + sideName(duel.left) + ' против ' + sideName(duel.right) + ' — никто не погибнет'));
       } else if (game.state === 'battle') {
         const what = game.mode === 'pit' ? 'Все вместе против львов — выжившим щедрая награда'
           : game.boss ? 'Все против ' + game.boss.name + ' — выжившим много опыта'
@@ -1053,8 +1055,9 @@ export class View {
       }
     });
     const betting = duel && duel.betting;
-    this._set('commands', game.state + (duel ? (betting ? 'bet' : 'duel') + duel.left.login + duel.right.login : ''), (node) => {
-      const list = betting ? [['1', 'ставка на ' + duel.left.name], ['2', 'ставка на ' + duel.right.name]]
+    const logins = (list) => list.map((g) => g.login).join(',');
+    this._set('commands', game.state + (duel ? (betting ? 'bet' : 'duel') + logins(duel.left) + '|' + logins(duel.right) : ''), (node) => {
+      const list = betting ? [['1', 'ставка на ' + sideName(duel.left)], ['2', 'ставка на ' + sideName(duel.right)]]
         : COMMANDS[game.state] || COMMANDS.ludus;
       node.replaceChildren(...list.map(([word, text]) => {
         const item = el('span', 'command');
@@ -1069,7 +1072,7 @@ export class View {
   _roster(game) {
     const battle = game.state === 'battle';
     const all = Array.from(game.members.values());
-    const pinned = battle && game.duel ? [game.duel.left, game.duel.right] : [];
+    const pinned = battle && game.duel ? game.duel.left.concat(game.duel.right) : [];
     const list = all.filter((g) => !pinned.includes(g) && (g.fate || g.place !== 'rest'));
     const fateOrder = { fight: 0, down: 1, dead: 2 };
     list.sort((a, b) => (battle ? (fateOrder[a.fate] ?? 3) - (fateOrder[b.fate] ?? 3) : 0)
@@ -1196,7 +1199,7 @@ export class View {
     for (const g of cards) {
       let box = this.cardNodes.get(g.login);
       const key = [g.paragon, g.level, Math.floor(g.xp), Math.round(g.hp), g.coins, g.str, g.agi, g.vit, g.points,
-        JSON.stringify(g.weapon), JSON.stringify(g.gear), g.shield, g.nets, g.sand, g.fights].join(':');
+        JSON.stringify(g.weapon), JSON.stringify(g.gear), g.shield, g.nets, g.amulet, g.ring, g.fights].join(':');
       if (!box) {
         box = el('div', 'profile');
         box.dataset.key = '';
@@ -1214,15 +1217,16 @@ export class View {
   // дуэль началась (ставки кончились) — профили бойцов в верхних углах поля (левый — слева, правый — справа),
   // чтобы не закрывали бегающих бойцов; держатся до конца боя
   _duelCards(game) {
-    const d = game.state === 'battle' && game.duel && !game.duel.betting ? game.duel : null, box = $('duel-cards');
-    const sign = (g) => [g.login, g.color, g.level, g.paragon, g.coins, g.points, g.str, g.agi, g.vit, g.fights, g.shield, g.nets, g.sand, g.amulet,
+    const d = game.state === 'battle' && game.duel && !game.duel.betting && game.duel.left.length === 1 ? game.duel : null;
+    const box = $('duel-cards');
+    const sign = (g) => [g.login, g.color, g.level, g.paragon, g.coins, g.points, g.str, g.agi, g.vit, g.fights, g.shield, g.nets, g.amulet, g.ring,
       JSON.stringify(g.weapon), JSON.stringify(g.gear)].join(':');
-    const key = d ? sign(d.left) + '|' + sign(d.right) : '';
+    const key = d ? sign(d.left[0]) + '|' + sign(d.right[0]) : '';
     if (box.dataset.key === key) return;
     box.dataset.key = key;
     box.replaceChildren();
     if (!d) return;
-    for (const [g, side] of [[d.left, 'left'], [d.right, 'right']]) {
+    for (const [g, side] of [[d.left[0], 'left'], [d.right[0], 'right']]) {
       const card = el('div', 'profile duel ' + side);
       card.style.setProperty('--c', g.color);
       card.append(...this._profile(g));
@@ -1243,7 +1247,8 @@ export class View {
       node.append(icon, el('b', '', value));
       return node;
     };
-    // кукла: шлем, броня, поножи, сапоги сверху вниз; правая рука слева от брони, левая справа, амулет над правой
+    // кукла: шлем, броня, поножи, сапоги сверху вниз; правая рука слева от брони, левая справа, амулет над правой,
+    // кольцо над левой
     const doll = el('div', 'doll');
     const slot = (area, label, name, color, extra = '') => {
       const cell = el('span', 'icon' + (color ? '' : ' empty') + extra);
@@ -1255,6 +1260,7 @@ export class View {
     };
     const w = g.weapon, wName = w ? (w.type === 'sword' ? 'weapon' : w.type) : 'fists', wColor = w && rarityOf(w.rarity).color;
     slot('amulet', 'Божественный амулет: спасёт от смерти', 'amulet', g.amulet ? outcomeOf('amulet').color : '');
+    slot('ring', 'Божественное кольцо: спасёт оружие от поломки', 'ring', g.ring ? outcomeOf('ring').color : '');
     slot('right', w ? itemName(w) : 'Правая рука', wName, wColor);
     // заточка — под значком оружия, в пустой клетке куклы
     if (w && w.sharp) {
@@ -1264,17 +1270,25 @@ export class View {
     }
     if (twoHanded(g)) slot('left', 'Левая рука: двуручное оружие', wName, wColor, ' twin');
     else {
-      const left = g.shield ? 'shield' : g.nets > 0 ? 'net' : g.sand > 0 ? 'sand' : null;
+      const left = g.shield ? 'shield' : g.nets > 0 ? 'net' : null;
       slot('left', 'Левая рука', left || 'shield', left ? outcomeOf(left).color : '');
     }
     for (const id of SLOT_IDS) {
       const item = g.gear && g.gear[id];
-      slot(id, ARMOR_SLOTS[id].label, id === 'body' ? 'armor' : id, item && rarityOf(item.rarity).color);
+      slot(id, item ? itemText(item) : ARMOR_SLOTS[id].label, id === 'body' ? 'armor' : id, item && rarityOf(item.rarity).color);
+      // легендарный и божественный доспех поднимает характеристику — её значок в углу клетки
+      const bonus = itemStat(item);
+      if (bonus) doll.lastChild.append(iconImg(statIcon(bonus.id), 'badge'));
     }
     // характеристики столбиком, под ними свободные очки; справа здоровье, урон, монеты, а мелко — крит, броня и бои
     // (очки и монеты — те же значки, что в списке гладиаторов)
     const stats = el('div', 'col stats');
-    stats.append(...STATS.map((stat) => chip(iconImg(statIcon(stat.id), 'ico small'), String(g[stat.id]), stat.name, ' small')));
+    // с прибавкой от доспехов — итог, подсвечен
+    stats.append(...STATS.map((stat) => {
+      const total = statOf(g, stat.id), extra = total - (g[stat.id] || 0);
+      return chip(iconImg(statIcon(stat.id), 'ico small'), String(total),
+        stat.name + (extra ? ': ' + (g[stat.id] || 0) + ' + ' + extra + ' от доспехов' : ''), ' small' + (extra ? ' boost' : ''));
+    }));
     if (g.points > 0) stats.append(el('em', 'points', '+' + g.points));
     const info = el('div', 'col info');
     const notes = el('div', 'small-line');
@@ -1297,7 +1311,7 @@ export class View {
       color = rarityOf(result.item.rarity).color;
       icon = result.item.kind === 'weapon' ? (result.item.type === 'sword' ? 'weapon' : result.item.type)
         : result.item.slot === 'body' ? 'armor' : result.item.slot;
-    } else if (result.kind === 'shield' || result.kind === 'net' || result.kind === 'sand' || result.kind === 'amulet') {
+    } else if (result.kind === 'shield' || result.kind === 'net' || result.kind === 'amulet' || result.kind === 'ring') {
       color = outcomeOf(result.kind).color;
       icon = result.kind;
     } else {
@@ -1366,7 +1380,10 @@ export class View {
       } else if (now.done && r.kind === 'amulet') {
         prize.style.color = outcomeOf(r.kind).color;
         prize.append(outcomeOf(r.kind).name, el('small', '', 'один раз спасёт от смерти'));
-      } else if (now.done && (r.kind === 'shield' || r.kind === 'net' || r.kind === 'sand')) {
+      } else if (now.done && r.kind === 'ring') {
+        prize.style.color = outcomeOf(r.kind).color;
+        prize.append(outcomeOf(r.kind).name, el('small', '', 'один раз спасёт оружие от поломки'));
+      } else if (now.done && (r.kind === 'shield' || r.kind === 'net')) {
         prize.style.color = outcomeOf(r.kind).color;
         prize.append(outcomeOf(r.kind).name, el('small', '', r.equipped ? 'берёт' : 'рука занята'));
       } else if (now.done && r.coins) {
@@ -1432,10 +1449,10 @@ export class View {
       prize.replaceChildren();
       prize.style.color = '';
       if (now.done && sharpen) {
-        prize.style.color = r.ok ? '#86efac' : r.broke ? '#fb923c' : '';
-        prize.append(r.ok ? 'Вышло: +' + r.to + '!' : r.broke ? 'Сломалось!' : 'Не вышло',
-          el('small', '', r.ok ? 'урон ×' + (1 + SHARPEN.step * r.to).toFixed(1) : r.broke ? 'гача — снова в кузне'
-            : 'оружие цело'));
+        prize.style.color = r.ok ? '#86efac' : r.ringSaved ? outcomeOf('ring').color : r.broke ? '#fb923c' : '';
+        prize.append(r.ok ? 'Вышло: +' + r.to + '!' : r.ringSaved ? 'Кольцо спасло!' : r.broke ? 'Сломалось!' : 'Не вышло',
+          el('small', '', r.ok ? 'урон ×' + (1 + SHARPEN.step * r.to).toFixed(1) : r.ringSaved ? 'оружие цело, кольцо рассыпалось'
+            : r.broke ? 'гача — снова в кузне' : 'оружие цело'));
       } else if (now.done) {
         const item = { kind: 'weapon', type: r.type, rarity: r.rarity };
         prize.style.color = rarityOf(r.rarity).color;
@@ -1455,12 +1472,19 @@ export class View {
       const champ = r.rows.find((row) => row.login === r.champion);
       $('champion').replaceChildren();
       const duelView = r.mode === 'duel' || r.mode === 'deathmatch';
-      $('res-alive-title').textContent = duelView ? 'Победитель' : 'Выстояли';
-      $('res-beaten-title').textContent = r.mode === 'deathmatch' ? 'Погиб' : duelView ? 'Проигравший' : 'Пали, но живы';
+      const won = new Set(r.winners || [r.champion]), many = won.size > 1;
+      $('res-alive-title').textContent = duelView ? (many ? 'Победители' : 'Победитель') : 'Выстояли';
+      $('res-beaten-title').textContent = r.mode === 'deathmatch' ? 'Погиб' : duelView ? (many ? 'Проигравшие' : 'Проигравший')
+        : 'Пали, но живы';
       $('res-dead-title').textContent = duelView ? 'Угадали ставку' : 'Погибли';
       if (duelView) {
-        $('champion').append(r.mode === 'deathmatch' ? 'Бой насмерть выиграл ' : 'Дуэль выиграл ', champ ? nick('', champ.name, champ.login, 'b') : '', ' · ставки ' + r.bets[0] + ' : '
-          + r.bets[1]);
+        const names = [];
+        r.rows.filter((row) => won.has(row.login)).forEach((row, i, list) => {
+          if (i) names.push(i === list.length - 1 ? ' и ' : ', ');
+          names.push(nick('', row.name, row.login, 'b'));
+        });
+        $('champion').append(r.mode === 'deathmatch' ? 'Бой насмерть выиграл ' : many ? 'Дуэль выиграли ' : 'Дуэль выиграл ', ...names,
+          ' · ставки ' + r.bets[0] + ' : ' + r.bets[1]);
       } else if (r.mode === 'pit') {
         $('champion').textContent = r.lionsDown === r.lions ? 'Львы повержены! Выжившие получают щедрую награду'
           : r.rows.some((row) => row.fate === 'fight') ? 'Время вышло — львы уходят в клетки' : 'Львы победили';
@@ -1509,8 +1533,8 @@ export class View {
         if (row.ups) span.append(' · ', el('span', 'up', row.level + ' ур.!'));
         return span;
       };
-      fill('res-alive', r.rows.filter((row) => row.fate === 'fight'), reward);
-      fill('res-beaten', duelView ? r.rows.filter((row) => row.login !== r.champion) : r.rows.filter((row) => row.fate === 'down'),
+      fill('res-alive', duelView ? r.rows.filter((row) => won.has(row.login)) : r.rows.filter((row) => row.fate === 'fight'), reward);
+      fill('res-beaten', duelView ? r.rows.filter((row) => !won.has(row.login)) : r.rows.filter((row) => row.fate === 'down'),
         reward);
       if (duelView) fill('res-dead', r.bettors, (row) => el('span', '', '+' + row.coins + ' монет'));
       else fill('res-dead', r.rows.filter((row) => row.fate === 'dead'),

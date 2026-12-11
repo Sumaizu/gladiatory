@@ -1,4 +1,4 @@
-"""Симулятор баланса: python tools/sim.py [weapons,ffa,hands,stats,pit,paragon] — бои идут в скрытом браузере."""
+"""Симулятор баланса: python tools/sim.py [check,weapons,real,ffa,hands,stats,builds,gear,top,pit,paragon,trial] — бои идут в скрытом браузере."""
 import sys
 from pathlib import Path
 

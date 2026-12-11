@@ -320,7 +320,7 @@ body {
 .profile .body { display: flex; gap: 7px; margin-top: 5px; }
 .profile .doll {
   flex: none; display: grid; grid-template-columns: repeat(3, 20px); grid-template-rows: repeat(4, 20px); gap: 3px;
-  grid-template-areas: "amulet head ." "right body left" ". legs ." ". feet .";
+  grid-template-areas: "amulet head ring" "right body left" ". legs ." ". feet .";
 }
 .profile .col { display: flex; flex-direction: column; justify-content: space-between; min-width: 0; }
 .profile .info { flex: 1; }
@@ -335,6 +335,13 @@ body {
 .profile .stats .points { align-self: flex-start; }
 .profile .small-line { font-size: 10px; line-height: 11px; color: var(--muted); white-space: nowrap; }
 .profile .icon.twin { opacity: .55; }
+/* характеристика от легендарного доспеха — значок в углу клетки */
+.profile .icon { position: relative; }
+.profile .icon .badge {
+  position: absolute; right: -5px; bottom: -5px; width: 12px; height: 12px; image-rendering: pixelated;
+  filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000);
+}
+.profile .chip.boost b { color: #ffb366; }
 .profile .icon {
   aspect-ratio: 1; display: grid; place-items: center; border-radius: 5px; border: 2px solid var(--c);
   background: color-mix(in srgb, var(--c) 20%, #1a1422); color: var(--c);

@@ -1,7 +1,7 @@
 import { AFK_ROUNDS, paragonFlag, paragonStart, CRIT_KILL, DEATHMATCH, EVENTS, FLAME, SKULL, TEAMS, BLEED, HIT_REWARD, KILL_REWARD, PARAGON, pitStrength, powerOf, ratingOf, BEATEN_HP, LEVEL_MAX, MOVE_SPEED, POINTS_PER_LEVEL, REACH, BODY, REWARD, START_COINS,
-  START_POINTS, STATS, TRAIN_XP, SLOT_IDS, PIT, DUEL, emptyGear, GROUND, NET, SAND, SHIELD, SPEAR, armorOf, netUp, offhandFree,
-  reachOf, sandUp, shieldUp, twoHanded, typeOf, attackEvery, critOf, crowdBonus, runOf, damageOf, deathChance, dodgeOf, maxHp, xpNeed,
-  CRIT_HIT, SHARPEN, SPREAD, WEAPON_TYPES } from './balance.js';
+  START_POINTS, STATS, TRAIN_XP, SLOT_IDS, PIT, DUEL, emptyGear, GROUND, NET, SHIELD, SPEAR, armorOf, netUp, offhandFree,
+  reachOf, shieldUp, twoHanded, typeOf, attackEvery, critOf, critHitOf, crowdBonus, runOf, damageOf, deathChance, dodgeOf, maxHp, xpNeed,
+  SHARPEN, SPREAD, WEAPON_TYPES } from './balance.js';
 import { ARENA, ARENA_WALL, DUMMIES, ENTRANCE, PLACES, POST_SPOTS, WARM_SPOTS, arenaEdge, clampToArena, pointIn } from './places.js';
 import { DIVINE, PLAIN, PRICE, QUEUE_CAP, REFORGE, RUSH, SHOW_TIME, SPIN_TIME, cleanItem, forgeSpin, itemName, rankOf, sharpChance,
   spin, TYPES } from './gacha.js';
@@ -13,6 +13,10 @@ export const SKIN_WEAPONS = { jock: ['sword', 'greatsword'], samurai: ['greatswo
   gachi: ['hammer'] };
 // победная музыка личного скина и её длина (с): играет, когда он остался на арене один с огоньком (раз на огонёк) или
 // выстоял против всех в бою за парагон; пока играет, бой не кончается — победитель ликует, итоги после
+// имена стороны дуэли: «A», «A и B», «A, B и C»
+export const sideName = (list) => (list.length > 1 ? list.slice(0, -1).map((g) => g.name).join(', ') + ' и '
+  + list[list.length - 1].name : list.length ? list[0].name : '');
+
 export const ANTHEMS = { gachi: 10.3, samurai: 13.7, turtle: 10.4, jock: 8.6 };
 export const forgeTypes = (login) => SKIN_WEAPONS[OWN_SKINS[login]] || TYPES;
 
@@ -81,9 +85,9 @@ const COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 const INVISIBLE = /[​‌‍⁠﻿­͏⠀\u{E0000}]/gu;
 const IGNORED = new Set(BOTS);
 const SAVED = ['name', 'color', 'level', 'xp', 'coins', 'str', 'agi', 'vit', 'points', 'weapon', 'gear', 'shield',
-  'nets', 'sand', 'amulet', 'hp',
+  'nets', 'amulet', 'ring', 'hp',
   'fights', 'wins', 'kos', 'kills', 'paragon', 'born', 'streak', 'skull', 'anthem'];
-const COUNTS = ['level', 'xp', 'coins', 'str', 'agi', 'vit', 'points', 'nets', 'sand', 'fights', 'wins', 'kos',
+const COUNTS = ['level', 'xp', 'coins', 'str', 'agi', 'vit', 'points', 'nets', 'fights', 'wins', 'kos',
   'kills', 'paragon', 'streak', 'skull'];
 
 const PLACE_BY_WORD = new Map();
@@ -113,7 +117,7 @@ export function readableColor(color, login) {
 export function newGladiator(login, name, color, now, paragon = 0) {
   const bonus = paragonStart(paragon);
   return { login, name, color, level: 1, xp: 0, coins: START_COINS + bonus.coins, str: 0, agi: 0, vit: 0,
-    points: START_POINTS + bonus.points, weapon: null, gear: emptyGear(), shield: false, nets: 0, sand: 0, amulet: false,
+    points: START_POINTS + bonus.points, weapon: null, gear: emptyGear(), shield: false, nets: 0, sand: 0, amulet: false, ring: false,
     paragon, hp: 1, fights: 0, wins: 0, kos: 0, kills: 0, born: now, streak: 0, skull: 0 };
 }
 
@@ -148,8 +152,10 @@ export class Roster {
         g.shield = entry.shield === true;
         g.anthem = entry.anthem === true;
         g.amulet = entry.amulet === true;
-        g.nets = Math.min(NET.max, g.nets);
-        g.sand = Math.min(1, g.sand);
+        g.ring = entry.ring === true;
+        g.nets = Math.min(NET.max, g.nets || 0);
+        // мешка с песком больше нет
+        g.sand = 0;
         g.hp = Number.isFinite(Number(entry.hp)) ? Math.max(0.01, Math.min(1, Number(entry.hp))) : 1;
         this.data.set(login, g);
       }
@@ -645,7 +651,7 @@ export class Game {
         rarity: s.kind === 'reroll' ? g.weapon.rarity : PLAIN.id };
     }
     if (s.kind === 'sharpen') {
-      const from = g.weapon.sharp || 0, chance = sharpChance(from), ok = this.random() < chance;
+      const from = g.weapon.sharp || 0, chance = sharpChance(from, g.weapon.fails || 0), ok = this.random() < chance;
       return { kind: 'sharpen', type: g.weapon.type, rarity: g.weapon.rarity, from, to: ok ? from + 1 : from, ok, chance,
         broke: !ok && this.random() < SHARPEN.breaks };
     }
@@ -697,10 +703,20 @@ export class Game {
     } else if (result.kind === 'sharpen') {
       if (result.ok && g.weapon) {
         g.weapon = Object.assign({}, g.weapon, { sharp: result.to });
+        delete g.weapon.fails;
         if (result.to >= SHARP_LINE) this._line(g.name + ' затачивает «' + itemName(g.weapon).toLowerCase() + '»', 'sharp');
+      } else if (result.broke && g.weapon && g.ring) {
+        // божественное кольцо забирает поломку на себя и рассыпается; неудача всё равно копится
+        g.ring = false;
+        result.ringSaved = true;
+        g.weapon = Object.assign({}, g.weapon, { fails: (g.weapon.fails || 0) + 1 });
+        this._line('Божественное кольцо спасло «' + itemName(g.weapon).toLowerCase() + '» ' + g.name + ' и рассыпалось', 'divine');
       } else if (result.broke && g.weapon) {
         this._line(g.name + ' ломает «' + itemName(g.weapon).toLowerCase() + '» на заточке', 'broke');
         g.weapon = null;
+      } else if (g.weapon) {
+        // не вышло, но цело — следующая попытка на этой ступени вернее
+        g.weapon = Object.assign({}, g.weapon, { fails: (g.weapon.fails || 0) + 1 });
       }
     } else if (result.kind === 'shield') {
       result.equipped = offhandFree(g);
@@ -718,12 +734,10 @@ export class Game {
         g.nets = 1;
         this._line(g.name + ' берёт сеть', 'net');
       }
-    } else if (result.kind === 'sand') {
-      result.equipped = offhandFree(g);
-      if (result.equipped) {
-        g.sand = 1;
-        this._line(g.name + ' берёт мешок с песком', 'sand');
-      }
+    } else if (result.kind === 'ring') {
+      result.equipped = !g.ring;
+      g.ring = true;
+      this._line(g.name + ' надевает божественное кольцо', 'divine');
     } else if (result.item && result.item.kind === 'weapon') {
       // гача даёт своему оружию редкость: выше нынешней — оружие её получает (вид тот же, заточка — с нуля)
       const item = result.item, current = g.weapon;
@@ -731,6 +745,7 @@ export class Game {
         result.locked = true;
       } else if (current && rankOf(item) > rankOf(current)) {
         g.weapon = Object.assign({}, current, { rarity: item.rarity, sharp: 0 });
+        delete g.weapon.fails;
         result.equipped = true;
         if (item.rarity === 'legendary') this._line(g.name + ' получает «' + itemName(g.weapon).toLowerCase() + '»', 'legendary');
       }
@@ -740,8 +755,9 @@ export class Game {
       const current = g.gear[item.slot];
       if (current && current.rarity === DIVINE.id) {
         result.locked = true;
-      // доспех — только если крепче
-      } else if (!current || item.power > current.power) {
+      // доспех — если редкость выше; той же редкости — если крепче (сила внутри редкости гуляет на ±15%, и у соседних
+      // редкостей бывает одинаковой — сравнивать только силу нельзя)
+      } else if (!current || rankOf(item) > rankOf(current) || rankOf(item) === rankOf(current) && item.power > current.power) {
         g.gear[item.slot] = item;
         result.equipped = true;
         if (item.rarity === 'legendary') this._line(g.name + ' надевает «' + itemName(item).toLowerCase() + '»', 'legendary');
@@ -1012,14 +1028,15 @@ export class Game {
     }
     this.duel = null;
     if (this.mode === 'duel' || death) {
-      // первый случайный встаёт слева (ставка «1»), противник по мощи — справа (ставка «2»); в бою насмерть — вызвавший
-      // слева, вызванный справа
-      const two = death ? pair : this._duelPair(ready);
-      this.duel = { left: two[0], right: two[1], bets: new Map(), betting: true, winner: null, death };
+      // дуэль 1×1, 2×2 или 3×3: стороны равны по скрытой мощи; первая (ставка «1») — слева, вторая («2») — справа;
+      // в бою насмерть — вызвавший слева, вызванный справа
+      const sides = death ? [[pair[0]], [pair[1]]] : this._duelTeams(ready);
+      this.duel = { left: sides[0], right: sides[1], bets: new Map(), betting: true, winners: null, death };
+      const all = sides[0].concat(sides[1]);
       // в бою насмерть амулет не спасает (и не виден)
-      for (const g of two) g.doomed = death;
+      for (const g of all) g.doomed = death;
       ready.length = 0;
-      ready.push(...two);
+      ready.push(...all);
       this.timer = DUEL.bet;
     }
     for (const g of this.members.values()) g.team = null;
@@ -1043,12 +1060,15 @@ export class Game {
       ? EVENTS.lion.at[0] + this.random() * (EVENTS.lion.at[1] - EVENTS.lion.at[0]) : null,
     rock: this.random() < EVENTS.rock.chance, rockIn: null };
     const all = this.fighters, n = ready.length;
-    const spots = this.duel ? [{ x: ARENA.cx - DUEL.gap, y: ARENA.cy + 10 }, { x: ARENA.cx + DUEL.gap, y: ARENA.cy + 10 }]
-      : this._spots(all.length);
-    // в стенке красные начинают слева, синие справа
-    if (this.mode === 'teams') spots.sort((a, b) => a.x - b.x);
-    const side = this.mode === 'teams' ? all.slice().sort((a, b) => (a.team === 'red' ? 0 : 1) - (b.team === 'red' ? 0 : 1))
-      : all;
+    // дуэль: стороны столбиком слева и справа; стенка: красные появляются у левого края арены, синие — у правого
+    const column = (list, sign) => list.map((g, i) => ({ x: ARENA.cx + sign * DUEL.gap,
+      y: ARENA.cy + 10 + (i - (list.length - 1) / 2) * DUEL.row }));
+    const reds = this.mode === 'teams' ? all.filter((g) => g.team === 'red') : [];
+    const blues = this.mode === 'teams' ? all.filter((g) => g.team !== 'red') : [];
+    const spots = this.duel ? column(this.duel.left, -1).concat(column(this.duel.right, 1))
+      : this.mode === 'teams' ? this._sideSpots(reds.length, -1).concat(this._sideSpots(blues.length, 1))
+        : this._spots(all.length);
+    const side = this.mode === 'teams' ? reds.concat(blues) : all;
     side.forEach((g, i) => {
       g.x = spots[i].x;
       g.y = spots[i].y;
@@ -1071,9 +1091,11 @@ export class Game {
     }
     for (const g of ready) if (g.target) g.face = g.target.x >= g.x ? 1 : -1;
     if (this.duel) {
-      this.duel.left.face = 1;
-      this.duel.right.face = -1;
+      for (const g of this.duel.left) g.face = 1;
+      for (const g of this.duel.right) g.face = -1;
     }
+    // стенка: каждый смотрит на чужую сторону
+    if (this.mode === 'teams') for (const g of ready) g.face = g.team === 'red' ? 1 : -1;
     if (this.boss) {
       // парагон в центре, остальные вокруг
       const b = this.boss, near = all.filter((g) => g !== b && Math.hypot(g.x - ARENA.cx, g.y - ARENA.cy) < 90);
@@ -1088,9 +1110,11 @@ export class Game {
     this.projectiles = [];
     this.ground = [];
     if (this.duel && this.duel.death) {
-      this._line('Бой насмерть: ' + this.duel.left.name + ' против ' + this.duel.right.name, 'death');
+      this._line('Бой насмерть: ' + sideName(this.duel.left) + ' против ' + sideName(this.duel.right), 'death');
     } else if (this.duel) {
-      this._line('Дуэль: ' + this.duel.left.name + ' против ' + this.duel.right.name, 'duel');
+      const k = this.duel.left.length;
+      this._line('Дуэль' + (k > 1 ? ' ' + k + '×' + k : '') + ': ' + sideName(this.duel.left) + ' против '
+        + sideName(this.duel.right), 'duel');
     } else if (this.mode === 'teams') {
       const red = ready.filter((g) => g.team === 'red').length;
       this._line('Стенка на стенку: ' + red + ' на ' + (n - red), 'teams');
@@ -1130,6 +1154,7 @@ export class Game {
     g.stunT = 0;
     g.netCool = 0;
     g.spearCool = 0;
+    g.struck = false;
     // своё снаряжение — запоминаем: после боя всё вернётся владельцам (сломанное, порванное и брошенное — нет)
     g.home = g.lion ? null : { weapon: g.weapon, shield: Boolean(g.shield), nets: g.nets || 0, sand: g.sand || 0 };
     g.weaponOf = g.shieldOf = g.netOf = g.sandOf = g.login;
@@ -1169,6 +1194,29 @@ export class Game {
     return spots;
   }
 
+  // стенка: места у своего края арены (sign −1 — слева, 1 — справа), не ближе друг к другу, чем можно
+  _sideSpots(n, sign) {
+    const spots = [];
+    const near = ARENA.rx * TEAMS.spawn[0], far = ARENA.rx * TEAMS.spawn[1];
+    const gap = Math.max(BODY * 1.6, Math.min(90, Math.sqrt((far - near) * 2 * (ARENA.ry - 34) * 0.85 / Math.max(1, n))));
+    for (let i = 0; i < n; i++) {
+      let best = null, bestGap = -1;
+      for (let attempt = 0; attempt < 30; attempt++) {
+        const p = { x: ARENA.cx + sign * (near + this.random() * (far - near)),
+          y: ARENA.cy + (this.random() * 2 - 1) * (ARENA.ry - 34) * 0.85 };
+        let d = Infinity;
+        for (const q of spots) d = Math.min(d, Math.hypot(q.x - p.x, q.y - p.y));
+        if (d > bestGap) {
+          best = p;
+          bestGap = d;
+        }
+        if (d >= gap) break;
+      }
+      spots.push(best);
+    }
+    return spots;
+  }
+
   _standing() {
     return this.fighters.filter((g) => g.fate === 'fight');
   }
@@ -1176,7 +1224,7 @@ export class Game {
   // ставка зрителя: последняя считается; бойцы не ставят
   _bet(g, side) {
     const d = this.duel;
-    if (g === d.left || g === d.right) return;
+    if (d.left.includes(g) || d.right.includes(g)) return;
     const was = d.bets.get(g.login);
     d.bets.set(g.login, side);
     if (was !== side) this._emit('bet', { login: g.login, side });
@@ -1193,9 +1241,16 @@ export class Game {
     d.betting = false;
     this.timer = this.settings.battle;
     const a = this.betsOn(1), b = this.betsOn(2);
-    d.left.target = d.right;
-    d.right.target = d.left;
-    this._line('Ставки: ' + a + ' за ' + d.left.name + ', ' + b + ' за ' + d.right.name, 'duel');
+    // напротив стоящие сходятся парами
+    d.left.forEach((g, i) => {
+      g.target = d.right[i % d.right.length];
+      g.retarget = DUEL_TIME;
+    });
+    d.right.forEach((g, i) => {
+      g.target = d.left[i % d.left.length];
+      g.retarget = DUEL_TIME;
+    });
+    this._line('Ставки: ' + a + ' за ' + sideName(d.left) + ', ' + b + ' за ' + sideName(d.right), 'duel');
     this._emit('phase', { state: 'battle', mode: 'duel', fight: true });
   }
 
@@ -1232,6 +1287,51 @@ export class Game {
     const best = Math.min(...others.map((o) => o.gap));
     const near = others.filter((o) => o.gap <= best + DUEL.near * mine);
     return [first, near[Math.floor(this.random() * near.length)].g];
+  }
+
+  // стороны дуэли: сколько на сколько — поровну 1, 2 или 3 (сколько хватает людей); первый — случайный, остальные —
+  // ближайшие к нему по мощи (из почти равных — случайные), затем делим их на две стороны как можно ровнее: сила
+  // стороны — √(сумма урона в секунду × сумма живучести), как у львов. Первый — всегда слева
+  _duelTeams(ready, size = this.duelSize || null) {
+    const most = Math.max(1, Math.min(DUEL.most, Math.floor(ready.length / 2)));
+    const k = Math.min(most, size || 1 + Math.floor(this.random() * most));
+    if (k <= 1) {
+      const [a, b] = this._duelPair(ready);
+      return [[a], [b]];
+    }
+    const first = ready[Math.floor(this.random() * ready.length)], mine = ratingOf(first);
+    const pool = [first];
+    let rest = ready.filter((g) => g !== first);
+    while (pool.length < 2 * k) {
+      const gaps = rest.map((g) => ({ g, gap: Math.abs(ratingOf(g) - mine) }));
+      const best = Math.min(...gaps.map((o) => o.gap));
+      const near = gaps.filter((o) => o.gap <= best + DUEL.near * mine);
+      const pick = near[Math.floor(this.random() * near.length)].g;
+      pool.push(pick);
+      rest = rest.filter((g) => g !== pick);
+    }
+    const p = pool.map(powerOf);
+    const sideOf = (ids) => Math.sqrt(ids.reduce((s, i) => s + p[i].dps, 0) * ids.reduce((s, i) => s + p[i].ehp, 0));
+    let best = [], bestGap = Infinity;
+    const walk = (start, chosen) => {
+      if (chosen.length === k) {
+        const other = pool.map((_, i) => i).filter((i) => !chosen.includes(i));
+        const a = sideOf(chosen), b = sideOf(other), gap = Math.abs(a - b) / Math.max(a, b);
+        if (gap < bestGap - 1e-9) {
+          bestGap = gap;
+          best = [chosen.slice()];
+        } else if (gap <= bestGap + 1e-9) best.push(chosen.slice());
+        return;
+      }
+      for (let i = start; i < pool.length; i++) {
+        chosen.push(i);
+        walk(i + 1, chosen);
+        chosen.pop();
+      }
+    };
+    walk(1, [0]);
+    const left = best[Math.floor(this.random() * best.length)];
+    return [left.map((i) => pool[i]), pool.filter((_, i) => !left.includes(i))];
   }
 
   _rollMode() {
@@ -1276,6 +1376,7 @@ export class Game {
     // лев, вышедший из ворот, — враг всем, и все — ему
     if (a.lion || b.lion) return true;
     if (this.boss) return (a === this.boss) !== (b === this.boss);
+    if (this.duel) return this.duel.left.includes(a) !== this.duel.left.includes(b);
     if (this.mode === 'teams') return a.team !== b.team;
     return true;
   }
@@ -1449,11 +1550,6 @@ export class Game {
         this._throw(g, t, 'net');
         continue;
       }
-      // мешок с песком — в цель, вокруг которой толпятся враги (в одиночку — реже)
-      if (sandUp(g) && g.hp < maxHp(g) * SAND.low && d >= SAND.range[0] && d <= SAND.range[1]) {
-        this._throw(g, t, 'sand');
-        continue;
-      }
       const reach = reachOf(g);
       if (d > reach) {
         const speed = MOVE_SPEED * runOf(g) * pace(g);
@@ -1509,32 +1605,26 @@ export class Game {
   // копьё метают в убегающего и израненного, если он не слишком далеко
   // далёкую цель копейщик тоже может достать броском, не дожидаясь, пока подбежит
   _canThrowFar(g, t, d, dt) {
-    if (!g.weapon || g.weapon.type !== 'spear' || g.spearCool > 0 || t.fate !== 'fight') return false;
+    if (!g.weapon || g.weapon.type !== 'spear' || !g.struck || g.spearCool > 0 || t.fate !== 'fight') return false;
     return d >= SPEAR.far && d <= SPEAR.range[1] && this.random() < dt * SPEAR.farChance;
   }
 
   _canThrowSpear(g, t) {
-    if (!g.weapon || g.weapon.type !== 'spear' || g.spearCool > 0 || t.fate !== 'fight' || !(t.fleeT > 0)) {
+    if (!g.weapon || g.weapon.type !== 'spear' || !g.struck || g.spearCool > 0 || t.fate !== 'fight' || !(t.fleeT > 0)) {
       return false;
     }
     const d = Math.hypot(t.x - g.x, t.y - g.y);
     return t.hp < maxHp(t) * SPEAR.low && d >= SPEAR.range[0] && d <= SPEAR.range[1];
   }
 
-  // копьё улетает из рук (потом лежит на песке), мешок с песком — одноразовый, сеть остаётся у бросившего
+  // копьё улетает из рук (потом лежит на песке), сеть остаётся у бросившего
   _throw(g, t, kind) {
     if (kind !== 'spear') this._startSwing(g, 'toss', 0.45);
-    const p = { kind, from: g, to: t, x: g.x, y: g.y - 30, angle: 0,
-      speed: kind === 'spear' ? SPEAR.speed : kind === 'sand' ? SAND.speed : NET.speed };
+    const p = { kind, from: g, to: t, x: g.x, y: g.y - 30, angle: 0, speed: kind === 'spear' ? SPEAR.speed : NET.speed };
     if (kind === 'spear') {
       Object.assign(p, { item: g.weapon, owner: g.weaponOf || g.login });
       g.lost = { item: g.weapon, rating: this._ratingWith(g, g.weapon) };
       g.weapon = null;
-    }
-    if (kind === 'sand') {
-      g.sand = 0;
-      const home = this._homeOf(g.sandOf);
-      if (home) home.sand = 0;
     }
     this.projectiles.push(p);
     this._emit('throw', { login: g.login, kind, x: g.x, y: g.y });
@@ -1573,8 +1663,6 @@ export class Game {
         const mult = (WEAPON_TYPES[p.item.type] || WEAPON_TYPES.spear).throw || 1;
         if (alive && a.fate === 'fight') this._attack(a, t, { mult, ranged: true, weapon: p.item, weaponOf: p.owner });
         this._lay({ kind: 'weapon', item: p.item, owner: p.owner }, t.x, t.y + 8, 30);
-      } else if (p.kind === 'sand') {
-        this._sand(a, t.x, t.y);
       } else {
         if (alive) this._net(a, t);
         if (this.random() < NET.tear && a.nets > 0) {
@@ -1639,16 +1727,6 @@ export class Game {
     this._emit('lion', { x: lion.x, y: lion.y });
   }
 
-  // песок слепит всех врагов бросившего вокруг точки
-  _sand(a, x, y) {
-    this._emit('sand', { x, y, login: a.login });
-    for (const o of this._standing()) {
-      if (o.fate !== 'fight' || !this._enemy(a, o) || Math.hypot(o.x - x, o.y - y) > SAND.radius) continue;
-      o.blindT = SAND.time;
-      this._emit('blind', { login: o.login, x: o.x, y: o.y });
-    }
-  }
-
   // вещь ложится на песок рядом с точкой (spread — разброс)
   _lay(it, x, y, spread) {
     it.x = x + (this.random() - 0.5) * spread;
@@ -1663,7 +1741,6 @@ export class Game {
     if (g.weapon) this._lay({ kind: 'weapon', item: g.weapon, owner: g.weaponOf || g.login }, g.x, g.y + 8, 40);
     if (g.shield) this._lay({ kind: 'shield', owner: g.shieldOf || g.login }, g.x, g.y + 8, 40);
     if (g.nets > 0) this._lay({ kind: 'net', owner: g.netOf || g.login }, g.x, g.y + 8, 40);
-    if (g.sand > 0) this._lay({ kind: 'sand', owner: g.sandOf || g.login }, g.x, g.y + 8, 40);
     g.weapon = null;
     g.shield = false;
     g.nets = 0;
@@ -1781,15 +1858,12 @@ export class Game {
       g.nets = 1;
       g.netOf = it.owner;
       g.netCool = 0;
-    } else {
-      g.sand = 1;
-      g.sandOf = it.owner;
     }
     this._emit('pickup', { login: g.login, x: g.x, y: g.y, kind: it.kind });
   }
 
   _net(a, t) {
-    if (this.random() < dodgeOf(t) + (a.blindT > 0 ? SAND.miss : 0)) {
+    if (this.random() < dodgeOf(t)) {
       this._emit('miss', { x: t.x, y: t.y, login: t.login });
       return;
     }
@@ -1829,7 +1903,8 @@ export class Game {
 
   // двуручник бьёт всех перед собой в пределах досягаемости
   _swing(a, t, fighting) {
-    const cleave = typeOf(a).cleave;
+    // парагон в испытании любым оружием задевает всех перед собой, как двуручником
+    const cleave = typeOf(a).cleave || (a === this.boss ? WEAPON_TYPES.greatsword.cleave : null);
     if (!cleave) {
       this._attack(a, t);
       return;
@@ -1854,12 +1929,14 @@ export class Game {
     if (!ranged) {
       this._startSwing(a, 'hit');
       a.jab = (a.jab || 0) + 1;
+      // копьё метают только после того, как сам хоть раз ударил врага в этом бою
+      a.struck = true;
     }
     const stunned = d.stunT > 0;
     // брошенное копьё промахивается чаще (и по запутанному в сети), зато чаще критует; молот и ослеплённый — мажут чаще
     const spear = ranged && type.throw;
     if (this.random() < (stunned ? 0 : dodgeOf(d)) + (spear ? SPEAR.miss : 0) + (type.miss || 0)
-      + (a.blindT > 0 ? SAND.miss : 0)) {
+      ) {
       this._emit('miss', { x: d.x, y: d.y, login: d.login, from: a.login, weapon: hand, ranged });
       return;
     }
@@ -1869,7 +1946,7 @@ export class Game {
     // копьё пробивает часть брони, а брошенное — бо́льшую часть
     const pierce = (ranged ? type.throwPierce : type.pierce) || 0;
     const armor = armorOf(d) * (1 - pierce);
-    let dmg = damageOf(w) * mult * (1 + SPREAD * (2 * this.random() - 1)) * (crit ? CRIT_HIT : 1) * (1 - armor);
+    let dmg = damageOf(w) * mult * (1 + SPREAD * (2 * this.random() - 1)) * (crit ? critHitOf(w) : 1) * (1 - armor);
     dmg = Math.max(1, Math.round(dmg));
     d.hp -= dmg;
     d.flash = 0.18;
@@ -1892,6 +1969,15 @@ export class Game {
     if (type.disarm && d.weapon && !d.lion && d !== this.boss && this.random() < type.disarm) {
       this._fling(d, a);
       this._startSwing(a, 'disarm');
+      // выбитый из рук на daze секунд тупит и стоит на месте, а уже потом бежит за оружием
+      if (type.daze) {
+        d.stunT = Math.max(d.stunT || 0, type.daze);
+        d.dazed = true;
+        d.fleeT = 0;
+        d.target = null;
+        d.goFor = null;
+        this._emit('daze', { login: d.login, x: d.x, y: d.y });
+      }
     }
     // парагона в испытании кровь не берёт
     if (d !== this.boss && (crit && this.random() < BLEED.chance || type.bleed && this.random() < type.bleed)) {
@@ -1972,7 +2058,10 @@ export class Game {
     if (!slot) return;
     const item = slot === 'weapon' ? held : g.gear[slot];
     if (slot === 'weapon') item.rarity = DIVINE.id;
-    else Object.assign(item, { rarity: DIVINE.id, power: Math.round(item.power * DIVINE.mult) });
+    else {
+      item.rarity = DIVINE.id;
+      if (!item.stat) item.stat = STATS[Math.floor(this.random() * STATS.length)].id;
+    }
     this._line(g.name + (slot === 'weapon' ? ' — божественное оружие' : ' — божественный доспех'), 'divine');
     this._emit('divine', { login: g.login, x: g.x, y: g.y, slot });
   }
@@ -1989,7 +2078,8 @@ export class Game {
     const over = this.mode === 'pit' ? !standing.some((g) => g.lion) || !standing.some((g) => !g.lion)
       : boss ? !standing.includes(boss) || standing.every((g) => g === boss)
         : this.mode === 'teams' ? new Set(standing.map((g) => g.team)).size <= 1
-          : standing.length <= 1;
+          : this.duel ? !standing.some((g) => this.duel.left.includes(g)) || !standing.some((g) => this.duel.right.includes(g))
+            : standing.length <= 1;
     if (!over) return;
     this.endIn = END_DELAY;
     // парагон выстоял против всех — триумф прямо на арене: фанфары и конфетти с трибун
@@ -2027,11 +2117,13 @@ export class Game {
     const lions = this.fighters.filter((g) => g.lion);
     const n = people.length, bonus = crowdBonus(n), standing = this._standing().filter((g) => !g.lion);
     const duel = this.duel;
-    let winner = null;
+    let winner = null, winners = [];
     if (duel) {
-      const l = duel.left, r = duel.right, share = (g) => (g.fate === 'fight' ? g.hp / maxHp(g) : -1);
-      winner = share(l) >= share(r) ? l : r;
-      duel.winner = winner;
+      // побеждает сторона, у которой больше стоящих на ногах; поровну — у кого больше здоровья
+      const score = (list) => list.reduce((sum, g) => sum + (g.fate === 'fight' ? 1000 + g.hp / maxHp(g) : 0), 0);
+      winners = score(duel.left) >= score(duel.right) ? duel.left : duel.right;
+      winner = winners[0];
+      duel.winners = winners;
     }
     const teams = this.mode === 'teams';
     const champion = duel ? winner : !pit && !this.boss && !teams && standing.length === 1 ? standing[0] : null;
@@ -2054,11 +2146,11 @@ export class Game {
         // дуэль: обоим много опыта, победителю — монеты за ставки против него; в бою насмерть победителю ещё и
         // большая награда за уровень поверженного
         xp = DUEL.xp;
-        if (g === winner) {
-          coins = DUEL.perBet * this.betsOn(g === this.duel.left ? 2 : 1);
+        if (winners.includes(g)) {
+          coins = DUEL.perBet * this.betsOn(duel.left.includes(g) ? 2 : 1);
           g.wins++;
           if (duel.death) {
-            const loser = g === duel.left ? duel.right : duel.left;
+            const loser = (duel.left.includes(g) ? duel.right : duel.left)[0];
             xp += DEATHMATCH.base.xp + DEATHMATCH.perLevel.xp * loser.level;
             coins += DEATHMATCH.base.coins + DEATHMATCH.perLevel.coins * loser.level;
           }
@@ -2100,7 +2192,7 @@ export class Game {
           + FLAME.reward.coins * (g.flameNow || 0);
       }
       // серия боёв без падений: устоял — +1, упал (или проиграл дуэль) — с нуля
-      g.streak = fate === 'fight' && !(duel && g !== winner) ? (g.streak || 0) + 1 : 0;
+      g.streak = fate === 'fight' && !(duel && !winners.includes(g)) ? (g.streak || 0) + 1 : 0;
       // огонёк погас — победная музыка с новым огоньком снова сыграет
       if (g.streak < FLAME.streak) g.anthem = false;
       if (g.streak === FLAME.streak) this._line(g.name + ' — ' + FLAME.streak + ' боя без падений, горит огонёк!', 'flame');
@@ -2169,7 +2261,7 @@ export class Game {
     let bettors = [];
     if (duel) {
       // угадавшим — монеты, без опыта
-      const side = winner === duel.left ? 1 : 2;
+      const side = winners === duel.left ? 1 : 2;
       for (const [login, bet] of duel.bets) {
         const m = this.members.get(login);
         if (bet !== side || !m) continue;
@@ -2177,10 +2269,11 @@ export class Game {
         this.roster.put(m);
         bettors.push({ login, name: m.name, color: m.color, coins: DUEL.prize });
       }
-      for (const row of rows) if (row.login !== winner.login && row.fate === 'fight') row.fate = 'down';
-      rows.sort((a, b) => (b.login === winner.login) - (a.login === winner.login));
+      const won = new Set(winners.map((g) => g.login));
+      for (const row of rows) if (!won.has(row.login) && row.fate === 'fight') row.fate = 'down';
+      rows.sort((a, b) => won.has(b.login) - won.has(a.login));
     }
-    this.results = { champion: champion ? champion.login : null, rows, fighters: n, ascended,
+    this.results = { champion: champion ? champion.login : null, winners: winners.map((g) => g.login), rows, fighters: n, ascended,
       mode: duel ? (duel.death ? 'deathmatch' : 'duel') : pit ? 'pit' : boss ? 'paragon' : teams ? 'teams' : 'ffa', winTeam, bettors, bets: duel ? [this.betsOn(1), this.betsOn(2)] : null,
       lions: lions.length, lionsDown: lions.filter((g) => g.fate !== 'fight').length };
     this.projectiles = [];
@@ -2211,7 +2304,7 @@ export class Game {
     if (duel && duel.death) {
       this._line('Бой насмерть выиграл ' + winner.name + ', угадали ' + bettors.length, 'death');
     } else if (duel) {
-      this._line('Дуэль выиграл ' + winner.name + ', угадали ' + bettors.length, 'duel');
+      this._line('Дуэль ' + (winners.length > 1 ? 'выиграли ' : 'выиграл ') + sideName(winners) + ', угадали ' + bettors.length, 'duel');
     } else if (pit) {
       const won = this.results.lionsDown === lions.length;
       this._line(won ? 'Львы повержены!' : !standing.length ? 'Львы победили' : 'Время вышло — львы ушли',
