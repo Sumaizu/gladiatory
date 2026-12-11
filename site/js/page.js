@@ -184,8 +184,8 @@ function showLinkPanel(open) {
   $('toggle-link').setAttribute('aria-expanded', String(open));
 }
 
-async function copyLink() {
-  const link = $('link'), button = $('copy');
+async function copyLink(link = $('link'), button = $('copy')) {
+  const text = button.textContent;
   try {
     await navigator.clipboard.writeText(link.value);
   } catch (error) {
@@ -193,7 +193,7 @@ async function copyLink() {
     document.execCommand('copy');
   }
   button.textContent = 'Скопировано';
-  setTimeout(() => { button.textContent = 'Копировать'; }, 1500);
+  setTimeout(() => { button.textContent = text; }, 1500);
 }
 
 form.addEventListener('input', () => adopt(readForm(), false));
@@ -228,7 +228,18 @@ channelField.addEventListener('change', commitChannel);
 channelField.addEventListener('input', () => { notice = ''; });
 $('toggle-settings').addEventListener('click', toggleSettings);
 $('toggle-link').addEventListener('click', () => showLinkPanel(linkPanel.hidden));
-$('copy').addEventListener('click', copyLink);
+$('copy').addEventListener('click', () => copyLink());
+// при открытии страницы — краткое «че как» со ссылкой на гайд (12.12, просьба автора); полные правила — кнопкой
+// ссылка на гайд — словом в тексте; кнопка копирует полный адрес (поле скрыто, оно нужно только для запасного копирования)
+const guideLink = Object.assign(document.createElement('textarea'), { value: new URL('guide/', location.href.split(/[?#]/)[0]).href });
+guideLink.className = 'offscreen';
+document.body.append(guideLink);
+$('guide-copy').addEventListener('click', () => copyLink(guideLink, $('guide-copy')));
+for (const id of ['welcome-x', 'welcome-close']) $(id).addEventListener('click', () => $('welcome').close());
+$('welcome-rules').addEventListener('click', () => {
+  $('welcome').close();
+  $('rules').showModal();
+});
 for (const id of ['rules-x', 'rules-close']) $(id).addEventListener('click', () => $('rules').close());
 $('open-rules').addEventListener('click', () => $('rules').showModal());
 document.addEventListener('keydown', (event) => {
@@ -242,7 +253,7 @@ fillForm();
 showLink();
 $('rules-title').textContent = RULES_TITLE;
 renderRules($('rules-body'));
-$('rules').showModal();
+$('welcome').showModal();
 frame.src = overlayLink(['embed=1', toQuery(settings)].filter(Boolean).join('&'));
 sync();
 setInterval(sync, SYNC_MS);

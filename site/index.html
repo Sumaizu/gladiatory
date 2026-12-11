@@ -101,6 +101,32 @@
     <p class="author">Создано <a href="https://www.twitch.tv/sumaizu" target="_blank" rel="noopener">Sumaizu</a></p>
   </footer>
 </main>
+<dialog class="rules welcome" id="welcome" aria-labelledby="welcome-title">
+  <header class="rules-head">
+    <h2 id="welcome-title">Гладиаторы — че как</h2>
+    <button type="button" class="rules-x" id="welcome-x" aria-label="Закрыть">×</button>
+  </header>
+  <div class="rules-body">
+    <p class="lead">Бои на арене всем чатом: зрители пишут в чат и становятся гладиаторами, а дальше игра идёт сама.</p>
+    <ol class="quick">
+      <li><b>Запусти.</b> Впиши свой канал Twitch сверху и нажми «Начать» — или «Ссылка для OBS» и добавь её источником «Браузер», 1920×1080.</li>
+      <li><b>Зрители вступают сами:</b> пишут в чат что угодно — и у них гладиатор. Что ещё можно писать, игра подсказывает внизу экрана.</li>
+      <li><b>Минута лудуса — бой.</b> В лудусе крутят гачу, точат оружие и вкладывают очки, потом все дерутся сами. Погибший пропадает навсегда — но можно начать заново.</li>
+      <li><b>Твои команды в чате</b> (и модераторов): <code>!пауза</code>, <code>!дальше</code>, <code>!сброс</code>.</li>
+    </ol>
+    <div class="guide-share">
+      <p><b>Всё подробно — в <a href="guide/" target="_blank" rel="noopener">гайде</a>:</b> оружие, гача, заточка, характеристики, бои. Поделись им со зрителями.</p>
+      <div class="row">
+        <button type="button" id="guide-copy">Скопировать ссылку на гайд</button>
+      </div>
+    </div>
+  </div>
+  <footer class="rules-foot">
+    <button type="button" id="welcome-rules">Все правила</button>
+    <a class="button" href="guide/" target="_blank" rel="noopener">Открыть гайд</a>
+    <button type="button" class="primary" id="welcome-close">Понятно</button>
+  </footer>
+</dialog>
 <dialog class="rules" id="rules" aria-labelledby="rules-title">
   <header class="rules-head">
     <h2 id="rules-title"></h2>
