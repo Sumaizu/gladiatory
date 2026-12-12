@@ -144,7 +144,8 @@ export const HELMETS = ['murmillo', 'thraex', 'secutor', 'hoplo', 'bare'];
 export const SPRITE = { w: 24, h: 40, x: 12, foot: 39, hand: [6, 19] };
 
 // личные скины зрителей — навсегда за логином: форма фигурки и движения те же, другой только рисунок
-export const OWN_SKINS = { nord2673: 'turtle', promiskuitet86: 'jock', sumaizu: 'samurai', sulffur_: 'darklord', higashi_vo: 'gachi' };
+export const OWN_SKINS = { nord2673: 'turtle', promiskuitet86: 'jock', sumaizu: 'samurai', sulffur_: 'darklord', higashi_vo: 'gachi',
+  seruka: 'onna' };
 // черепаха: зелёная кожа, красная повязка на глазах с хвостами, панцирь за спиной, на груди пластрон, обмотки на руках
 const TURTLE = { skin: '#6f9a3c', mask: '#e0262a', maskL: '#ff5a4a', maskD: '#97161a', eye: '#f6f2e8',
   shell: '#7a6434', shellD: '#4b3b1c', shellL: '#a88c4e', rim: '#c9a964', plastron: '#d4ab5e', plastronD: '#a07c3a',
@@ -186,6 +187,19 @@ const samuraiTrim = (tier) => (tier === 6 ? '#2a2016' : SAMURAI.gold);
 const samuraiLace = (tier) => (tier >= 7 ? SAMURAI.gold : '#a8202a');
 // основа доспеха — чёрная лакированная кираса и ткань: поверх неё лежат металлические пластины цвета редкости
 const ARMOR_BASE = { b: '#1b191f', bD: '#0f0e12', bL: '#35323c', o: '#0a090c', cord: '#a8202a' };
+// онна-муся (12.12, первый женский скин, по картинке автора): длинные розовые волосы до пояса с красным бантом, розовые
+// глаза, белая повязка-сараси на груди, голый живот, красный пояс-оби с бантом и шнуром с белой кистью, короткая красная
+// юбка в складку с белой полосой по подолу, чёрное хаори с красной подкладкой и розовой сакурой — на дальнем плече и
+// за спиной, ближнее плечо открыто, на нём бинт; чёрная перчатка на руке с катаной. Снаряжение по слотам — металл
+// цвета редкости поверх наряда, наряд виден всегда: шлем — налобник-хатиганэ (с 3 — шпилька-кандзаси с сакурой, с 4 —
+// полумесяц), доспех — пряжка на оби (со 2 — нагрудная пластина, с 3 — наплечник за спиной и наруч, с 4 — пластины по
+// бокам юбки, с 6 — золотой герб-сакура на хаори), поножи — щитки на голенях, обувь — таби и дзори с пластинами
+const ONNA = { skin: '#f6dccb', skinD: '#e3bea8', skinL: '#fde9dc', hair: '#f28ab8', hairD: '#c95c8f', hairL: '#ffc4de',
+  eye: '#e2306e', lash: '#6a2244', blush: '#f5a3ad', lip: '#dd6f82', ribbon: '#c8142f', ribbonD: '#8c0c20', ribbonL: '#ef3a52',
+  wrap: '#f4f0f2', wrapD: '#d3cbd4', haori: '#1b171e', haoriL: '#322b37', lining: '#b5163a', sakura: '#f7a6c8',
+  sakuraL: '#ffe0ec', skirt: '#a8162f', skirtD: '#7c0f22', skirtL: '#c62f47', stripe: '#efe9ee', obi: '#b3142e',
+  obiD: '#82101f', bow: '#d9304a', cord: '#ef7a98', tassel: '#f4f0f2', glove: '#1a181d', silver: '#e3e6ee',
+  tabi: '#f2eef0', zori: '#3a2a26', thong: '#c8142f' };
 const JOCK = { skin: '#d49a72', shine: '#fbe0c8', stubble: '#93705c', stubbleL: '#b48466', eye: '#2b3a4c', boxers: '#26262e', boxersD: '#17171c',
   boxersL: '#3a3a46', band: '#e8e8ec', bandD: '#b4b4be' };
 
@@ -202,6 +216,19 @@ export function lookOf(g, seed) {
   const head = tierOf(gear.head);
   const kind = OWN_SKINS[g.login] || null, turtle = kind === 'turtle', jock = kind === 'jock', samurai = kind === 'samurai';
   const darklord = kind === 'darklord', suit = darklord && tierOf(gear.body) > 0, gachi = kind === 'gachi';
+  if (kind === 'onna') {
+    // свой набор: ближняя рука голая с бинтом на плече, дальняя — в рукаве хаори и чёрной перчатке; наруч на ближней —
+    // с 3 редкости доспеха
+    const body = tierOf(gear.body);
+    return {
+      kind, color: muted(g.color), head, body, legs: tierOf(gear.legs), feet: tierOf(gear.feet),
+      helmet: head ? 'hachigane' : 'bare', skin: ONNA.skin, hair: ONNA.hair,
+      shield: shieldUp(g) ? SHIELD_SHAPES[(seed >>> 11) % SHIELD_SHAPES.length] : 'none',
+      wraps: null, arm: null, armFar: ONNA.haori, handFar: ONNA.glove, handNear: null, band: ONNA.wrap,
+      armGuard: body >= 3 ? METALS[body] : null, armUpper: null, sode: 0, sleeve: body,
+      design: (seed >>> 9) % 3, net: netUp(g) && !(g.netCool > 0), sand: sandUp(g), amulet: Boolean(g.amulet),
+    };
+  }
   return {
     kind,
     color: muted(g.color), head, body: tierOf(gear.body), legs: tierOf(gear.legs), feet: tierOf(gear.feet),
@@ -236,8 +263,560 @@ export function shieldLookOf(g, seed) {
 const gearKey = (look) => [look.head, look.body, look.legs, look.feet].join('');
 const BOOTS = ['#5a3a22', '#6b4329', '#4a3426', '#5c4d3f', '#6c7176', '#868c92', '#b8954a'];
 
+// онна-муся — в двойном разрешении: 48×80, один пиксель рисунка — пиксель экрана (у всех остальных — 2×2). Рисуется
+// в те же 24×40 на поле (draw.js растягивает по SPRITE), координаты здесь — удвоенные: ступни на y = 79, центр x = 24.
+// Руки в стойке и на ходу — в draw.js (тоже мелким пикселем). Порядок слоёв: хаори за спиной, ноги, юбка, торс,
+// волосы за спиной, голова
+export const HD = 2;
+
+// заливка многоугольника; color — цвет или (x, y) => цвет
+function fillPoly(p, pts, color) {
+  const ys = pts.map((q) => q[1]);
+  for (let y = Math.floor(Math.min(...ys)); y <= Math.ceil(Math.max(...ys)); y++) {
+    const cy = y + 0.5, xs = [];
+    for (let i = 0; i < pts.length; i++) {
+      const [x0, y0] = pts[i], [x1, y1] = pts[(i + 1) % pts.length];
+      if ((y0 <= cy) !== (y1 <= cy)) xs.push(x0 + (cy - y0) * (x1 - x0) / (y1 - y0));
+    }
+    xs.sort((a, b) => a - b);
+    for (let k = 0; k + 1 < xs.length; k += 2) {
+      for (let x = Math.round(xs[k]); x < Math.round(xs[k + 1]); x++) p.px(x, y, typeof color === 'function' ? color(x, y) : color);
+    }
+  }
+}
+
+// толстый отрезок, сужается от w0 к w1; color(t, side) — side от -1 (сзади) до 1 (спереди, со стороны взгляда)
+function seg(p, a, b, w0, w1, color) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy) || 1;
+  const nx = dy / len, ny = -dx / len, s = nx >= 0 ? 1 : -1;
+  const r = Math.max(w0, w1) / 2 + 1;
+  for (let y = Math.floor(Math.min(a[1], b[1]) - r); y <= Math.ceil(Math.max(a[1], b[1]) + r); y++) {
+    for (let x = Math.floor(Math.min(a[0], b[0]) - r); x <= Math.ceil(Math.max(a[0], b[0]) + r); x++) {
+      const px = x + 0.5 - a[0], py = y + 0.5 - a[1];
+      const t = Math.max(0, Math.min(1, (px * dx + py * dy) / (len * len)));
+      const ex = px - dx * t, ey = py - dy * t, w = (w0 + (w1 - w0) * t) / 2;
+      if (ex * ex + ey * ey > w * w) continue;
+      p.px(x, y, color(t, Math.max(-1, Math.min(1, (ex * nx + ey * ny) * s / Math.max(0.5, w)))));
+    }
+  }
+}
+
+// цветок сакуры 5×4: лепестки вверх, в стороны и два вниз; рисуется только по ткани (где уже что-то есть)
+function blossom(p, cx, cy, c, cL, cD, only = true) {
+  const put = (x, y, col) => { if (!only || p.get(x, y)) p.px(x, y, col); };
+  put(cx, cy - 2, c);
+  for (let x = -1; x <= 1; x++) put(cx + x, cy - 1, x ? c : cL);
+  for (let x = -2; x <= 2; x++) put(cx + x, cy, x ? c : '#fff6fa');
+  put(cx - 1, cy + 1, cD);
+  put(cx + 1, cy + 1, cD);
+}
+
+function onnaArt(look, pose, dead) {
+  const p = new Pix(SPRITE.w * HD, SPRITE.h * HD), O = ONNA;
+  const dy = pose === 'sit' ? 22 : pose === 'kneel' ? 14 : 0;
+  const sway = pose === 'walk1' ? -1 : pose === 'walk2' ? 1 : 0;
+  const plate = (tier) => samuraiPlate(tier), trim = (tier) => samuraiTrim(tier);
+  const skin = O.skin, skinD = O.skinD, skinL = O.skinL, skinDD = darker(O.skinD, 0.88);
+
+  // волосы за спиной — первым слоем, за одеждой (автор: «пусти волосы слева за одеждой»): хаори и торс их закрывают,
+  // видно над плечами и у края хаори. Длинные, до бёдер, волнистые; пряди темнее, блики светлее, кончики рваные, на ходу отстают
+  const H = 8 + dy, end = Math.min(H + 50, pose === 'sit' ? 74 : 79);
+  for (let y = H + 6; y <= end; y++) {
+    const k = (y - H) / 50, s = y > H + 26 ? sway * 2 : 0;
+    const wave = Math.round(Math.sin(y * 0.33) * 1.2);
+    const l = Math.round(Math.max(14, 19 - (y - H - 6) * 0.25) + wave + s), r = 23 - (y > H + 20 ? 1 : 0) + Math.round(wave / 2) + s;
+    for (let x = l; x <= r; x++) {
+      const tip = end - ((x * 7 + 3) % 5) * 2;
+      if (y > tip) continue;
+      const strand = (x + Math.floor(y / 7) + Math.round(Math.sin(y * 0.2) * 1.5) + 40) % 4;
+      // за плечом волосы в тени
+      if (x >= 15 && y >= H + 16 && y <= H + 34) {
+        const d = x - 15 + (y > H + 28 ? -(y - H - 28) / 2 : 0);
+        p.px(x, y, d >= 2 ? O.hairD : d >= 1 ? mix(O.hair, O.hairD, 0.5) : strand === 2 ? O.hairL : O.hair);
+        continue;
+      }
+      p.px(x, y, x === l ? O.hairD : strand === 0 ? O.hairD : strand === 2 && y % 11 < 6 && k < 0.6 ? O.hairL : O.hair);
+    }
+  }
+  // хаори за спиной: с плеч до колен, книзу расходится и чуть отстаёт на ходу; по краю и подолу — красная подкладка,
+  // по чёрной ткани — ветка сакуры (с 6 редкости доспеха один цветок — золотой герб)
+  // Ткань не геометрией: край волной, подол неровный (складки свисают ниже, у края загибается подкладкой), по ткани —
+  // изогнутые складки (тень глубокая, рядом блик)
+  const top = 23 + dy, hem = Math.min(76, 67 + (dy ? 7 : 0)), H0 = hem - top;
+  const xAt = (y) => {
+    const k = (y - top) / H0;
+    return 21 - Math.pow(k, 0.8) * 17 + Math.sin(y * 0.42) * 1.1 * k + (k > 0.5 ? sway * 2 : 0);
+  };
+  const hemAt = (x) => hem + Math.round(Math.sin(x * 0.75) * 1.2 + (x < xAt(hem) + 4 ? -1 : 0));
+  for (let y = top - 1; y <= hem + 2; y++) {
+    const e = xAt(Math.min(y, hem));
+    for (let x = Math.round(e); x <= 24; x++) {
+      if (y < top + 2 && x < 21 - (top + 2 - y)) continue;
+      const h = hemAt(x);
+      if (y > h) continue;
+      const v = x - e + Math.sin(y * 0.16 + x * 0.05) * 2.2, f = ((v % 6) + 6) % 6;
+      let c = f < 1 ? '#0f0c12' : f < 2 && (y + x) % 5 ? O.haoriL : O.haori;
+      if (x - e < 1.2) c = O.lining;
+      else if (x - e < 2.2) c = O.ribbonD;
+      if (y === h) c = O.lining;
+      else if (y === h - 1 && x < e + 5) c = O.lining;
+      if (y === h + 0 && (x + h) % 4 === 0) c = O.ribbonD;
+      p.px(x, y, c);
+    }
+  }
+  // ветка: тёмная линия наискось и цветы по ней
+  for (let i = 0; i <= 14; i++) {
+    const x = Math.round(19 - i * 0.6 + (i > 9 ? sway : 0)), y = 44 + dy + i * 2;
+    if (y < hem - 2 && p.get(x, y) === O.haori) p.px(x, y, '#5a2238');
+  }
+  for (const [x, y] of [[18, 47], [13, 53], [17, 57], [10, 61], [15, 64], [12, 69], [8, 66]]) {
+    if (y + dy < hem - 2) blossom(p, x + (y > 55 ? sway : 0), y + dy, O.sakura, O.sakuraL, '#d9789f');
+  }
+  for (const [x, y] of [[20, 52], [9, 57], [14, 72], [6, 71]]) if (y + dy < hem - 1 && p.get(x, y + dy)) p.px(x, y + dy, O.sakura);
+  if (look.body >= 6) blossom(p, 19, 36 + dy, trim(look.body), '#fff2c0', SAMURAI.goldD);
+
+  // ступня: белый таби, дзори с красным ремешком; с обувью — чёрные обмотки и пластины цвета редкости
+  const foot = (x, back) => {
+    const t = look.feet, [m, mD, mL] = plate(Math.max(1, t)), y = 79;
+    const sock = back ? '#e2dbe0' : O.tabi;
+    p.rect(x - 2, y - 4, 4, 3, sock);
+    p.rect(x - 1, y - 2, 7, 2, sock);
+    p.px(x + 5, y - 2, null);
+    p.rect(x - 2, y, 9, 1, t ? mD : O.zori);
+    p.rect(x - 2, y - 1, 1, 1, back ? O.wrapD : O.tabi);
+    p.px(x + 2, y - 2, t >= 2 ? m : O.thong);
+    p.px(x + 3, y - 2, t >= 2 ? mL : O.thong);
+    p.px(x + 1, y - 3, O.thong);
+    if (t >= 1) for (let j = 0; j < 3; j++) p.rect(x - 2, y - 6 + j * 2, 4, 1, O.glove);
+    if (t >= 2) {
+      p.rect(x + 1, y - 3, 4, 2, m);
+      p.rect(x + 1, y - 3, 4, 1, mL);
+    }
+    if (t >= 3) p.rect(x - 2, y - 4, 4, 1, mL);
+    if (t >= 4) {
+      p.rect(x - 2, y - 10, 5, 4, m);
+      p.rect(x - 2, y - 10, 5, 1, t >= 6 ? trim(t) : mL);
+      p.rect(x - 2, y - 7, 5, 1, mD);
+    }
+  };
+  // нога: бедро, колено, голень; свет спереди, тень сзади, дальняя нога темнее
+  const leg = (hip, knee, ankle, back) => {
+    const base = back ? skinD : skin, light = back ? skin : skinL, dark = back ? skinDD : skinD;
+    const col = (t, s) => (s > 0.45 ? light : s < -0.5 ? dark : base);
+    seg(p, hip, knee, 7, 5, col);
+    seg(p, knee, ankle, 5, 3, col);
+    p.px(Math.round(knee[0]) + 1, Math.round(knee[1]), back ? base : skinL);
+  };
+  let legsAt = null;
+  if (pose === 'sit') {
+    leg([24, 69], [33, 69], [33, 76], true);
+    leg([27, 70], [37, 70], [37, 76], false);
+    foot(32, true);
+    foot(36, false);
+  } else if (pose === 'kneel') {
+    leg([24, 63], [17, 76], [8, 76], true);
+    p.rect(4, 75, 5, 3, '#e2dbe0');
+    p.rect(3, 78, 6, 2, O.zori);
+    leg([28, 63], [38, 66], [38, 75], false);
+    foot(38, false);
+    legsAt = { knee: [38, 66], ankle: [38, 75], bk: null };
+  } else {
+    const idle = pose === 'idle';
+    const back = idle ? 23 : pose === 'walk1' ? 13 : pose === 'walk2' ? 21 : 16;
+    const front = idle ? 29 : pose === 'walk1' ? 36 : pose === 'walk2' ? 28 : 34;
+    const bk = [Math.round((24 + back) / 2), 63], fk = idle ? [29, 63] : [Math.round((29 + front) / 2) + 2, 63];
+    leg([24, 50], bk, [back, 75], true);
+    foot(back, true);
+    leg([29, 50], fk, [front, 75], false);
+    foot(front, false);
+    legsAt = { knee: fk, ankle: [front, 75], bk, back: [back, 75] };
+  }
+  // поножи: щитки на голенях цвета редкости, со 2 — наколенник, с 3 — и на дальней ноге, с 4 — набедренник
+  const t = look.legs;
+  if (t && legsAt) {
+    const [m, mD, mL] = plate(t);
+    const shin = (k, a, far) => {
+      for (let y = k[1] + 3; y <= a[1] - 2; y++) {
+        const x = Math.round(k[0] + (a[0] - k[0]) * (y - k[1]) / (a[1] - k[1]));
+        const c = far ? mD : y === k[1] + 3 ? (t >= 6 ? trim(t) : mL) : (y - k[1]) % 3 === 0 ? mD : m;
+        p.rect(x - 1, y, 3, 1, c);
+        p.px(x + 2, y, far ? darker(mD, 0.85) : mL);
+        p.px(x - 2, y, far ? darker(mD, 0.8) : mD);
+      }
+    };
+    shin(legsAt.knee, legsAt.ankle, false);
+    if (t >= 2) {
+      // наколенник — заострённая книзу пластина с ребром посередине, не круг
+      const [kx, ky] = legsAt.knee;
+      for (const [dyk, a, b] of [[-2, -1, 1], [-1, -2, 2], [0, -2, 2], [1, -1, 1], [2, 0, 0]]) {
+        for (let x = a; x <= b; x++) p.px(kx + x, ky + dyk, x === 0 ? (dyk < 1 ? mL : m) : x < 0 ? (dyk < 0 ? mL : m) : dyk > 0 ? mD : m);
+      }
+      p.px(kx + 2, ky, mD);
+      p.px(kx - 1, ky - 2, t >= 6 ? trim(t) : '#ffffff');
+    }
+    if (t >= 3 && legsAt.bk) shin(legsAt.bk, legsAt.back, true);
+    if (t >= 4 && pose !== 'kneel') for (let y = 56; y <= 59; y++) p.rect(26 + Math.round((legsAt.knee[0] - 29) * (y - 50) / 13), y, 6, 1, y === 56 ? mL : y === 59 ? mD : m);
+  }
+
+  // юбка: короткая, красная, в складку (складки расходятся веером), у подола две белые полосы, по переду — белый
+  // нижний слой
+  const waist = 45 + dy;
+  if (pose === 'sit') {
+    fillPoly(p, [[21, waist], [33, waist], [40, 66], [40, 72], [19, 72], [19, waist + 4]], (x, y) => {
+      if (y >= 71) return O.skirtD;
+      if (y === 69) return O.stripe;
+      const u = (x - 19) / 3 + (y - waist) * 0.08, f = u - Math.floor(u);
+      return x >= 39 ? O.stripe : f < 0.25 ? O.skirtD : f < 0.65 ? O.skirt : O.skirtL;
+    });
+  } else {
+    // юбка колоколом (края изогнуты, не прямые), складки веером со своей тенью и бликом, подол зубцами по складкам —
+    // каждая складка заканчивается своим уголком; белые полосы идут по тем же зубцам; спереди из-под юбки клином
+    // выглядывает белый нижний слой
+    const rows = pose === 'kneel' ? 12 : 15, bottom = waist + rows, pleats = 7;
+    const a = (y) => 22.5 - 6.5 * Math.sqrt(Math.max(0, y - waist) / rows) + (y > waist + 8 ? Math.min(0, sway) : 0);
+    const b = (y) => 33 + 5.5 * Math.sqrt(Math.max(0, y - waist) / rows) + (y > waist + 7 && pose === 'walk1' ? 1 : 0);
+    const fold = (x, y) => (x - a(y)) / Math.max(1, b(y) - a(y)) * pleats;
+    const hemAt = (x) => {
+      const f = fold(x, bottom) % 1;
+      return bottom + (f > 0.3 && f < 0.75 ? 1 : 0);
+    };
+    for (let y = waist; y <= bottom + 1; y++) {
+      for (let x = Math.floor(a(y)); x <= Math.ceil(b(y)); x++) {
+        const h = hemAt(x);
+        if (y > h) continue;
+        const u = fold(x, y), f = u - Math.floor(u), slip = y > waist + 3 && x >= b(y) - (y - waist) * 0.14;
+        let c = f < 0.16 ? O.skirtD : f < 0.3 ? darker(O.skirt, 0.9) : f < 0.68 ? O.skirt : O.skirtL;
+        if (x <= a(y) + 0.6) c = O.skirtD;
+        if (slip) c = x >= b(y) - 0.5 ? O.wrapD : O.stripe;
+        // полосы — плавной дугой по подолу (колокол юбки), не прямой линией и не ступеньками по складкам
+        const arc = bottom - 3 + Math.round(((x - (a(bottom) + b(bottom)) / 2) / ((b(bottom) - a(bottom)) / 2)) ** 2 * 1.5);
+        if (y === arc || y === arc - 1) c = slip ? O.wrapD : f < 0.16 ? '#d6ccd4' : O.stripe;
+        if (y === arc - 3) c = slip ? O.wrapD : f < 0.16 ? darker(O.skirtD, 0.9) : '#e9c9d2';
+        if (y === h) c = slip ? O.wrapD : darker(O.skirtD, 0.85);
+        if (y === waist && !slip) c = O.skirtD;
+        p.px(x, y, c);
+      }
+    }
+  }
+  // доспех с 4 редкости: пластины кусадзури по бокам юбки, на шнурах
+  if (look.body >= 4 && pose !== 'sit') {
+    const [m, mD, mL] = plate(look.body);
+    for (const [x0, w] of [[18, 5], [33, 5]]) {
+      for (let r = 0; r < 3; r++) {
+        const y = waist + 2 + r * 3, x = x0 - r + (x0 > 25 ? r * 2 : 0);
+        p.rect(x, y, w, 1, mL);
+        p.rect(x, y + 1, w, 1, m);
+        p.px(x + w - 1, y + 1, mD);
+        p.rect(x, y + 2, w, 1, mD);
+      }
+    }
+  }
+
+  // торс: узкая талия, повязка-сараси на груди (витки бинта), голый живот, ключицы; хаори сползло с плеч — его
+  // ворот лежит по спине, по краю — красная подкладка
+  const T = 23 + dy;
+  fillPoly(p, [[21, T + 2], [25, T], [31, T], [34, T + 2], [35, T + 6], [35.5, T + 10], [34, T + 13], [33, T + 17], [33, T + 22], [22, T + 22], [22, T + 14]],
+    (x, y) => {
+      const r = y - T;
+      if (r >= 5 && r <= 12) {
+        if ((x * 2 + r * 3) % 11 === 0 || r === 12) return O.wrapD;
+        if (r % 3 === 1) return x >= 33 ? O.wrap : '#e6e0e6';
+        return x <= 24 ? O.wrapD : O.wrap;
+      }
+      if (x <= 23) return skinD;
+      if (r === 2 && x >= 26 && x <= 31) return skinL;
+      if (r > 12 && x >= 33) return skinL;
+      if (r > 12 && x <= 24) return skinD;
+      return skin;
+    });
+  p.px(31, T + 17, skinD);
+  p.px(31, T + 18, skinDD);
+  p.px(29, T + 15, skinD);
+  p.px(29, T + 16, skinD);
+  p.px(35, T + 9, O.wrapD);
+  // ворот хаори по спине
+  for (let y = T - 1; y <= T + 21; y++) {
+    const x = 21 + Math.round(Math.min(1, (y - T) / 10));
+    p.rect(x - 1, y, 2, 1, O.haori);
+    p.px(x + 1, y, O.lining);
+  }
+  // оби: чёрная полоса, белая нить, красный пояс со складками; спереди красный бант
+  const ob = 40 + dy;
+  for (let y = ob; y <= ob + 5; y++) {
+    for (let x = 21; x <= 34; x++) {
+      const r = y - ob;
+      p.px(x, y, r === 0 ? O.glove : r === 1 ? O.stripe : r === 5 ? O.obiD : x === 21 ? O.obiD : (x + r) % 5 === 0 ? O.obiD : r === 2 ? O.bow : O.obi);
+    }
+  }
+  fillPoly(p, [[33, ob + 2], [37, ob - 2], [39, ob], [38, ob + 2]], O.bow);
+  fillPoly(p, [[33, ob + 3], [38, ob + 6], [39, ob + 4], [37, ob + 3]], O.ribbon);
+  p.px(37, ob - 1, O.ribbonL);
+  p.px(38, ob + 5, O.ribbonD);
+  p.rect(33, ob + 2, 2, 2, O.ribbonD);
+  if (look.body >= 1) {
+    const [m, mD, mL] = plate(look.body);
+    p.rect(27, ob + 1, 4, 4, m);
+    p.rect(27, ob + 1, 4, 1, mL);
+    p.px(30, ob + 4, mD);
+    p.px(28, ob + 2, look.body >= 6 ? trim(look.body) : mL);
+  }
+  // шнур с узлом-цветком и двумя белыми кистями
+  if (pose !== 'sit') {
+    const cx = 30, cy = ob + 7;
+    for (const [x, y] of [[0, -1], [-1, 0], [1, 0], [0, 1]]) p.px(cx + x, cy + y, O.cord);
+    p.px(cx, cy, O.ribbonL);
+    for (let y = cy + 2; y <= cy + 5; y++) {
+      p.px(cx - 1, y, O.cord);
+      p.px(cx + 2, y, O.cord);
+    }
+    for (const x of [cx - 1, cx + 2]) {
+      p.px(x, cy + 6, O.cord);
+      for (let y = cy + 7; y <= cy + 10; y++) {
+        p.px(x, y, O.tassel);
+        p.px(x + (x < cx ? -1 : 1), y, y === cy + 7 ? null : O.wrapD);
+      }
+    }
+  }
+  // нагрудная пластина поверх повязки (со 2), наплечник дальнего плеча за спиной (с 3)
+  if (look.body >= 2) {
+    const [m, mD, mL] = plate(look.body);
+    fillPoly(p, [[25, T + 5], [34, T + 5], [35.5, T + 9], [34, T + 11], [25, T + 11]], (x, y) => {
+      const r = y - T;
+      if (r === 5) return look.body >= 6 ? trim(look.body) : mL;
+      if (x <= 25) return mD;
+      if (r === 11) return mD;
+      return x >= 33 && r < 9 ? mL : (r === 8 ? mD : m);
+    });
+    p.px(32, T + 6, '#ffffff');
+  }
+  if (look.body >= 3) {
+    const [m, mD, mL] = plate(look.body);
+    for (let r = 0; r < 3; r++) {
+      const y = T + r * 4;
+      p.rect(15 - r, y, 7, 1, r === 0 && look.body >= 6 ? trim(look.body) : mL);
+      p.rect(15 - r, y + 1, 7, 2, m);
+      p.rect(15 - r, y + 3, 7, 1, mD);
+      p.px(15 - r, y + 1, mD);
+    }
+  }
+
+  // голова: лицо, два больших розовых глаза с ресницами и бликами, румянец, нос и губы; шея и цепочка с подвеской
+  p.rect(27, H + 13, 4, 4, skin);
+  p.rect(27, H + 13, 4, 2, skinDD);
+  p.px(27, H + 14, skinD);
+  p.px(27, H + 15, skinD);
+  fillPoly(p, [[23, H + 2], [34, H + 2], [35, H + 7], [34.5, H + 10], [32, H + 13], [30, H + 14.5], [27, H + 13], [24, H + 9]], (x, y) => {
+    if (x <= 24) return skinD;
+    if (y >= H + 12 && x <= 28) return skinD;
+    return x >= 33 && y >= H + 8 ? skinL : skin;
+  });
+  const eye = (x0, w) => {
+    p.rect(x0 - 1, H + 6, w + 2, 1, O.lash);
+    p.px(x0 + w, H + 5, O.lash);
+    for (let i = 0; i < w; i++) {
+      p.px(x0 + i, H + 7, '#8e1745');
+      p.px(x0 + i, H + 8, O.eye);
+      p.px(x0 + i, H + 9, '#ff7aa8');
+    }
+    p.px(x0, H + 7, '#ffffff');
+    p.px(x0 + w - 1, H + 9, '#ffd0e0');
+    if (w > 2) p.px(x0 + 1, H + 8, '#6a0f30');
+  };
+  eye(25, 2);
+  eye(30, 3);
+  p.px(28, H + 6, null);
+  p.px(28, H + 6, skin);
+  p.px(26, H + 11, O.blush);
+  p.px(31, H + 11, O.blush);
+  p.px(32, H + 11, O.blush);
+  p.px(34, H + 9, skinD);
+  p.px(31, H + 13, O.lip);
+  p.px(32, H + 13, darker(O.lip, 0.9));
+  // цепочка с подвеской-ромбом
+  for (const [x, y] of [[26, 17], [27, 18], [28, 19], [32, 17], [31, 18], [30, 19]]) p.px(x, H + y, O.silver);
+  p.px(29, H + 20, O.silver);
+  p.px(29, H + 21, '#ffffff');
+  p.px(29, H + 22, O.silver);
+  // волосы на голове: макушка с бликом-кольцом, чёлка рваными прядями до глаз, прядь между глаз, сбоку — длинные
+  // пряди до плеч; спереди прядь падает на грудь
+  fillPoly(p, [[18, H + 3], [20, H - 1], [24, H - 3], [30, H - 3.5], [34, H - 2], [36.5, H + 1], [37, H + 5], [35, H + 4], [23, H + 4], [21, H + 10], [19, H + 9]],
+    (x, y) => (y === H - 1 && x > 23 && x < 32 && x % 2 ? O.hairL : y <= H - 2 && x < 26 ? O.hairD : O.hair));
+  const bang = [3, 5, 4, 6, 3, 7, 9, 5, 4, 7, 5, 3, 6];
+  bang.forEach((d, i) => {
+    const x = 24 + i;
+    for (let y = H + 2; y <= H + d; y++) p.px(x, y, y === H + d ? O.hairD : (i % 3 === 1 && y === H + 3) ? O.hairL : O.hair);
+  });
+  // боковая прядь — от виска вниз, кончик ложится на плечо (дорисовывается после плеча, см. shoulder)
+  for (let y = H + 4; y <= H + 15; y++) {
+    const w = y < H + 11 ? 3 : 2, x = 21 + Math.round(Math.sin(y * 0.4) * 0.8) - (y > H + 13 ? 1 : 0);
+    for (let i = 0; i < w; i++) p.px(x + i, y, i === 0 ? O.hairD : y % 5 === 1 && i === 1 ? O.hairL : O.hair);
+  }
+  for (let y = H + 4; y <= H + 30; y++) {
+    const x = 35 + Math.round(Math.sin(y * 0.35 + 1) * 0.9) + (y > H + 14 ? 1 : 0);
+    p.px(x, y, y > H + 27 ? O.hairD : O.hair);
+    p.px(x + 1, y, y % 4 === 0 ? O.hairL : O.hairD);
+  }
+  // серьга-капля у уха
+  p.px(24, H + 11, O.silver);
+  p.px(24, H + 12, O.silver);
+  p.px(23, H + 13, '#c8ccd8');
+  p.px(24, H + 13, '#ffffff');
+  p.px(25, H + 13, '#c8ccd8');
+  p.px(24, H + 14, O.silver);
+  // красный бант на затылке: две петли, узел, длинные ленты вьются за спиной
+  fillPoly(p, [[19, H], [14, H - 4], [12.5, H - 1], [15, H + 2], [19, H + 1.5]], (x, y) => (y <= H - 3 ? O.ribbonL : x <= 13 ? O.ribbonD : O.ribbon));
+  fillPoly(p, [[19, H + 2], [14, H + 6], [16, H + 7.5], [20, H + 3.5]], (x, y) => (y >= H + 6 ? O.ribbonD : O.ribbon));
+  p.rect(18, H, 3, 3, O.ribbonD);
+  p.px(19, H + 1, O.ribbon);
+  // ленты банта — короткие, шириной в два пикселя, концы с вырезом ласточкиным хвостом
+  for (const [len, shift] of [[6, -3], [9, -1]]) {
+    for (let i = 0; i < len; i++) {
+      const x = Math.round(18 + shift * i / len + (i > len / 2 ? sway : 0)), y = H + 3 + i;
+      p.px(x, y, O.ribbon);
+      p.px(x + 1, y, O.ribbonD);
+    }
+    p.px(Math.round(18 + shift + sway), H + 3 + len, O.ribbon);
+  }
+  if (look.helmet !== 'bare') {
+    // налобник-хатиганэ: чёрная лента вокруг головы с хвостами на затылке, спереди — пластина цвета редкости с
+    // гравировкой; со 2 — выше, с заклёпками; с 3 — шпилька-кандзаси с сакурой; с 4 — полумесяц; с 6 — золотая лента
+    const t = look.head, [m, mD, mL] = plate(t), band = t >= 6 ? trim(t) : O.glove;
+    p.rect(20, H + 1, 16, 2, band);
+    p.rect(20, H + 1, 16, 1, t >= 6 ? '#fff2c0' : '#3a3540');
+    p.line(20, H + 2, 16, H + 9, band, 2);
+    p.line(20, H + 3, 18, H + 11, band, 1);
+    // пластина выгнута по лбу: сверху уже, края уходят за висок, со 2 — с острым верхом; посередине — гравированный
+    // ромб-мон, по краям заклёпки
+    const rows = [[0, 30, 34], [1, 29, 35], [2, 29, 35], [3, 30, 34]];
+    if (t >= 2) rows.unshift([-2, 32, 32], [-1, 31, 33]);
+    for (const [r, a, b] of rows) {
+      for (let x = a; x <= b; x++) {
+        const c = r === 3 || x === b ? mD : r <= 0 && x <= 32 ? mL : x === a ? mD : m;
+        p.px(x, H + r, c);
+      }
+    }
+    for (const [x, y] of [[32, 0], [31, 1], [33, 1], [32, 2]]) p.px(x, H + y, mD);
+    p.px(32, H + 1, mL);
+    p.px(29, H + 2, mL);
+    p.px(35, H + 2, darker(mD, 0.8));
+    if (t >= 2) p.px(31, H - 1, '#ffffff');
+    if (t >= 3) {
+      p.line(23, H - 1, 18, H - 6, mL, 1);
+      p.line(24, H - 1, 19, H - 6, m, 1);
+      blossom(p, 18, H - 7, O.sakura, O.sakuraL, '#d9789f', false);
+      p.px(16, H - 4, mL);
+      p.px(16, H - 3, '#ffffff');
+    }
+    if (t >= 4) {
+      const c = t >= 6 ? SAMURAI.gold : mL;
+      for (const [x, y] of [[28, -4], [29, -5], [30, -6], [31, -6], [33, -6], [34, -6], [35, -5], [36, -4]]) p.px(x, H + y, c);
+      p.px(32, H - 4, c);
+      p.px(32, H - 3, c);
+    }
+  }
+  if (look.amulet) {
+    p.rect(29, H + 20, 1, 3, '#d4af37');
+    p.rect(28, H + 22, 3, 3, '#d8202e');
+    p.px(28, H + 22, '#ff8a8a');
+  }
+  // правое плечо (слева на экране) — в чёрном хаори, поверх волос: из него выходит главная рука (draw.js), волосы
+  // спадают за плечо, пара прядей ложится на него сверху
+  // Плечо: хаори лежит на плече от основания шеи, скат к краю, круглое плечо; по внутреннему краю — ворот с красной
+  // подкладкой. Волосы за плечом отделены тёмной кромкой, кончик боковой пряди лежит на плече сверху
+  const shoulder = (y0) => {
+    const shape = [[26.5, y0 - 3], [23, y0 - 3], [21, y0 - 2], [20, y0], [19.8, y0 + 3], [21, y0 + 4], [25.5, y0 + 4], [26.5, y0 + 1]];
+    const inside = new Set();
+    fillPoly(p, shape, (x, y) => {
+      inside.add(x + ',' + y);
+      return O.haori;
+    });
+    for (const key of inside) {
+      const [x, y] = key.split(',').map(Number);
+      if (!inside.has(x + ',' + (y - 1))) p.px(x, y, O.haoriL);
+      else if (!inside.has((x - 1) + ',' + y)) p.px(x, y, '#0f0c12');
+      // тень под локоть: складка от плеча вниз
+      else if (x === 20 && y > y0 + 2) p.px(x, y, '#0f0c12');
+      // кромка волос, что уходят за плечо
+      if (!inside.has((x - 1) + ',' + y) && p.get(x - 1, y) && p.get(x - 1, y) !== O.haori) p.px(x - 1, y, O.hairD);
+      if (!inside.has(x + ',' + (y - 1)) && p.get(x, y - 1) && [O.hair, O.hairL].includes(p.get(x, y - 1))) p.px(x, y - 1, O.hairD);
+    }
+    // ворот хаори: красная подкладка от шеи вниз, к груди
+    p.line(26, y0 - 3, 24.5, y0 + 6, O.lining, 1);
+    p.line(25, y0 - 2, 23.5, y0 + 6, O.ribbonD, 1);
+    // кончик боковой пряди лежит на плече
+    for (const [x, y, c] of [[20, -3, O.hair], [21, -3, O.hair], [19, -2, O.hair], [20, -2, O.hairL], [19, -1, O.hairD]]) p.px(x, y0 + y, c);
+  };
+  // вне стойки руки рисуются здесь: сидя — на коленях (в приседе руки рисует draw.js). Правая — в чёрном рукаве,
+  // с левого края торса, поверх; левая — голая с бинтом, с правого края
+  if (pose === 'sit') {
+    seg(p, [34, 28 + dy], [37, 38 + dy], 3, 3, (t, s) => (t > 0.15 && t < 0.4 ? O.wrapD : s > 0.3 ? skin : skinD));
+    p.rect(36, 37 + dy, 4, 4, skinD);
+    shoulder(28 + dy);
+    seg(p, [22, 28 + dy], [27, 38 + dy], 4, 4, () => O.haori);
+    fillPoly(p, [[21, 32 + dy], [26, 32 + dy], [26, 43 + dy], [21, 41 + dy]], (x, y) => (y >= 41 + dy ? O.lining : x === 21 ? O.haoriL : O.haori));
+    blossom(p, 23, 37 + dy, O.sakura, O.sakuraL, '#d9789f');
+    p.rect(26, 37 + dy, 4, 4, O.glove);
+  } else shoulder(28 + dy);
+  if (!dead) return p.canvas();
+  return p.canvas((c) => {
+    const [r, g, b] = rgb(c), l = (r + g + b) / 3;
+    return hex([l * 0.55 + r * 0.15, l * 0.5 + g * 0.1, l * 0.5 + b * 0.1]);
+  });
+}
+
+// павшая онна-муся (48×18, мелким пикселем): лежит на хаори, розовые волосы разметались по песку
+function onnaLying(look, dead) {
+  const p = new Pix(48, 18), O = ONNA;
+  // хаори под телом
+  fillPoly(p, [[6, 12], [40, 12], [42, 17], [3, 17]], (x, y) => (y === 17 || x <= 4 ? O.lining : (x + y) % 7 === 0 ? O.haoriL : O.haori));
+  blossom(p, 14, 15, O.sakura, O.sakuraL, '#d9789f');
+  blossom(p, 33, 15, O.sakura, O.sakuraL, '#d9789f');
+  // ноги и ступни
+  p.rect(32, 6, 12, 4, O.skin);
+  p.rect(32, 9, 12, 1, O.skinD);
+  p.rect(32, 10, 11, 2, O.skinD);
+  const ft = look.feet ? samuraiPlate(look.feet) : null;
+  p.rect(43, 3, 3, 7, ft ? ft[0] : O.tabi);
+  p.rect(46, 5, 2, 6, O.zori);
+  p.rect(43, 10, 3, 2, O.tabi);
+  if (look.legs) p.rect(37, 6, 5, 2, samuraiPlate(look.legs)[0]);
+  // юбка, оби, повязка на груди
+  fillPoly(p, [[23, 4], [31, 3], [34, 13], [22, 13]], (x, y) => (x === 31 || x === 29 ? O.stripe : x % 2 ? O.skirt : O.skirtL));
+  p.rect(20, 4, 3, 9, O.obi);
+  p.rect(20, 4, 1, 9, O.obiD);
+  p.rect(22, 3, 2, 2, O.bow);
+  for (let x = 11; x < 20; x++) for (let y = 4; y < 12; y++) p.px(x, y, y <= 8 ? ((x + y) % 4 === 0 ? O.wrapD : O.wrap) : y === 11 ? O.skinD : O.skin);
+  if (look.body >= 2) {
+    const [m, , mL] = samuraiPlate(look.body);
+    p.rect(12, 4, 6, 3, m);
+    p.rect(12, 4, 6, 1, mL);
+  }
+  // голова и волосы веером
+  fillPoly(p, [[0, 2], [12, 0], [13, 16], [0, 17]], (x, y) => ((x + y * 2) % 5 === 0 ? O.hairD : (x + y) % 7 === 0 ? O.hairL : O.hair));
+  p.ellipse(6, 9, 4.2, 4.6, O.skin, O.skinD, O.skinL);
+  p.rect(6, 7, 3, 1, O.lash);
+  p.px(8, 6, O.lash);
+  p.rect(6, 12, 2, 1, O.lash);
+  p.px(9, 9, O.blush);
+  p.px(9, 13, O.lip);
+  p.rect(2, 5, 3, 9, O.hair);
+  p.rect(1, 2, 4, 3, O.ribbon);
+  p.rect(1, 3, 2, 1, O.ribbonD);
+  if (look.helmet !== 'bare') {
+    const [m, , mL] = samuraiPlate(look.head);
+    p.rect(3, 6, 2, 7, m);
+    p.rect(3, 6, 1, 7, mL);
+  }
+  if (!dead) return p.canvas();
+  return p.canvas((c) => {
+    const [r, g, b] = rgb(c), l = (r + g + b) / 3;
+    return hex([l * 0.55 + r * 0.15, l * 0.5 + g * 0.1, l * 0.5 + b * 0.1]);
+  });
+}
+
 // поза: stand, walk1, walk2, sit, kneel, idle (стоит смирно, ноги прямо). Ступни на y = 39, центр x = 12, смотрит вправо
 function gladiatorArt(look, pose, dead) {
+  if (look.kind === 'onna') return onnaArt(look, pose, dead);
   const p = new Pix(SPRITE.w, SPRITE.h);
   const skin = look.skin, skinD = darker(skin, 0.8), skinL = darker(skin, 1.07);
   const shade3 = (tier) => [METALS[tier], darker(METALS[tier], 0.68), darker(METALS[tier], 1.3)];
@@ -1092,6 +1671,7 @@ function gladiatorArt(look, pose, dead) {
 // павший на арене: лежит на спине, голова слева, лицо вверх; свет сверху. Те же цвета кожи, волос, ткани и
 // снаряжения по редкости, что у стоящей фигурки. 24×9 пикселей
 function lyingArt(look, dead) {
+  if (look.kind === 'onna') return onnaLying(look, dead);
   const p = new Pix(24, 9);
   const turtle = look.kind === 'turtle', T = TURTLE, jock = look.kind === 'jock', J = JOCK;
   const samurai = look.kind === 'samurai', SM = SAMURAI, dl = look.kind === 'darklord', D = DARK;
@@ -1487,6 +2067,62 @@ function katana(tier, long) {
   return { canvas: p.canvas(), px: bx + 0.5, py: blade + 3.5, k: 1 };
 }
 
+// одноручная катана онна-муся — мелким пикселем, как она сама (k = 0,5): длинный изогнутый клинок цвета редкости,
+// светлая режущая кромка с волной закалки, тёмный обух, латунная хабаки, круглая золотая цуба, белая рукоять с тёмными
+// ромбами оплётки, тёмная головка и красный шнур с белой кистью
+function onnaKatana(tier) {
+  const m = BLADES[Math.min(BLADES.length - 1, tier)], mL = darker(m, 1.25), mD = darker(m, 0.72), edge = mix(mL, '#ffffff', 0.45);
+  const blade = 40, grip = 9, bx = 7, curve = 3, h = blade + 4 + grip + 2;
+  const p = new Pix(bx + 6, h);
+  const xAt = (y) => bx - Math.round(curve * ((blade - y) / blade) ** 2);
+  p.px(xAt(0) + 1, 0, edge);
+  p.px(xAt(1), 1, edge);
+  p.px(xAt(1) + 1, 1, mL);
+  for (let y = 2; y < blade; y++) {
+    const x = xAt(y), wave = (y >> 2) % 2;
+    p.px(x - 1, y, mD);
+    p.px(x, y, wave ? mL : m);
+    p.px(x + 1, y, mL);
+    p.px(x + 2, y, edge);
+  }
+  p.rect(bx - 1, blade, 3, 2, GOLDS[2]);
+  p.px(bx + 1, blade, GOLDS[1]);
+  p.rect(bx - 1, blade + 1, 3, 1, GOLDS[1]);
+  p.rect(bx - 4, blade + 2, 9, 2, GOLDS[1]);
+  p.rect(bx - 4, blade + 2, 9, 1, GOLDS[2]);
+  p.px(bx - 4, blade + 3, GOLDS[0]);
+  p.px(bx + 4, blade + 3, GOLDS[0]);
+  // рукоять узкая, в три пикселя: белая оплётка с тёмными ромбами
+  for (let y = blade + 4; y < blade + 4 + grip; y++) {
+    const k = (y - blade - 4) % 3;
+    for (let i = 0; i < 3; i++) p.px(bx - 1 + i, y, i === k || i === 2 - k ? '#2a2530' : i === 2 ? '#cfc7bb' : '#f1ede6');
+  }
+  p.rect(bx - 1, h - 2, 3, 2, '#2a2530');
+  p.px(bx, h - 2, '#4a4452');
+  // шнур с кистью у головки рисует draw.js — он висит вниз по физике, а не поворачивается с катаной.
+  // pommel — откуда он свисает, от точки хвата, в пикселях рисунка
+  // ножны-сая в той же системе координат (на 2 пикселя шире и выше): чёрный лак с бликом, золотой наконечник,
+  // роговое устье, красный шнур-сагэо с узлом. В покое катана в них, на бедре; на ударе ножны остаются на месте пустыми
+  const o = 2, q = new Pix(bx + 6 + o * 2, blade + 2 + o + 1);
+  for (let y = -1; y <= blade + 1; y++) {
+    const x = Math.max(xAt(Math.max(0, y)), 1) + o;
+    // ширина ровно с клинок (4 пикселя): толще — читается брусом
+    for (let i = -1; i <= 2; i++) {
+      if (y === -1 && (i === -1 || i === 2)) continue;
+      let c = i === -1 ? '#0a080c' : i === 2 ? '#4a3f55' : i === 1 ? '#2a2232' : '#17121c';
+      if (y <= 2) c = i === -1 ? GOLDS[0] : i === 2 ? GOLDS[2] : GOLDS[1];
+      if (y >= blade) c = i === -1 ? '#1c1418' : i === 2 ? '#6a5658' : '#3a2e32';
+      if (y === blade - 1) c = i === -1 ? GOLDS[0] : GOLDS[1];
+      if (y >= blade - 10 && y <= blade - 8) c = y === blade - 9 ? '#ff8fb0' : '#c8142f';
+      q.px(x + i, y + o, c);
+    }
+  }
+  for (const [x, y] of [[0, 18], [1, 17], [1, 19], [2, 18]]) q.px(xAt(18) + o + x - 1, y + o, '#ff8fb0');
+  q.px(xAt(18) + o, 18 + o, '#ffd6e2');
+  return { canvas: p.canvas(), px: bx + 0.5, py: blade + 6, k: 1 / HD, pommel: [0, h - blade - 6],
+    saya: q.canvas(), sayaPx: bx + 0.5 + o, sayaPy: blade + 6 + o, sayaMouth: blade };
+}
+
 // яри самурая: длинный прямой клинок с ребром посередине цвета редкости, латунная муфта и чёрная гарда-кольцо,
 // чёрное лакированное древко с золотым кольцом посередине, железный подток
 function yari(tier) {
@@ -1542,6 +2178,7 @@ function weaponArt(type, tier, kind = null) {
   if ((type === 'sword' || type === 'greatsword') && kind === 'darklord') return saber(tier, type === 'greatsword');
   if (type === 'rapier' && kind === 'darklord') return thinSaber(tier);
   if (type === 'greatsword' && kind === 'samurai') return katana(tier, true);
+  if (type === 'greatsword' && kind === 'onna') return onnaKatana(tier);
   if (type === 'spear' && kind === 'samurai') return yari(tier);
   if (type === 'hammer' && kind === 'gachi') return barbell(tier);
   if (type === 'greatsword') {

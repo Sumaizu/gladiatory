@@ -1502,6 +1502,45 @@ test('световые мечи sulffur_: одноручный, двуручны
   eq([b.weapon, b.weapon.skin], [saber, 'darklord']);
 });
 
+test('одноручная катана Seruka: её двуручный меч особый, кузня даёт только его, у подобравшего остаётся особым', async () => {
+  const { forgeTypes } = await import('../../site/js/engine.js');
+  eq(forgeTypes('seruka'), ['greatsword']);
+  const g = game({ settings: { death: 0 } });
+  const [s, b] = join(g, 'Seruka', 'B');
+  s.weapon = weapon('greatsword');
+  g._skinWeapon(s);
+  eq(s.weapon.skin, 'onna');
+  // другое оружие у неё обычное
+  const sword = weapon('sword');
+  g._skinWeapon(Object.assign({}, s, { weapon: sword }));
+  eq(sword.skin, undefined);
+  const katana = s.weapon;
+  g.ground = [];
+  g._dropAll(s);
+  g._pick(b, g.ground.find((x) => x.kind === 'weapon'));
+  eq([b.weapon, b.weapon.skin, b.weapon.type], [katana, 'onna', 'greatsword']);
+});
+
+test('крит помечает замах (critSwing — для удара на крит у онна-муся), новый замах метку снимает', () => {
+  const g = game({ settings: { death: 0 } });
+  const [a, b] = join(g, 'A', 'B');
+  a.weapon = weapon('greatsword');
+  a.fate = b.fate = 'fight';
+  b.hp = 1e6;
+  // первый бросок — уворот (мимо), второй — крит
+  const rolls = [0.99, 0];
+  g.random = () => (rolls.length ? rolls.shift() : 0.5);
+  g._attack(a, b);
+  eq(a.critSwing, true);
+  // тот же замах по второму под двуручником — метка остаётся
+  g._startSwing(a, 'hit');
+  eq(a.critSwing, true);
+  a.swing = 0;
+  g.random = () => 0.99;
+  g._attack(a, b);
+  eq(a.critSwing, false);
+});
+
 test('парагон: после боя получает парагон и начинает с нуля, выжившие — много опыта', () => {
   const g = game({ settings: { death: 0 }, mode: null });
   const [a, b, c] = join(g, 'A', 'B', 'C');

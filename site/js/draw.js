@@ -148,6 +148,9 @@ export { drawCrowd };
 const lerp = (a, b, k) => a + (b - a) * k;
 const at = (p, q, k) => [lerp(p[0], q[0], k), lerp(p[1], q[1], k)];
 const SHOULDER = { far: [11, 13], near: [15, 13] };
+// онна-муся нарисована мелким пикселем и в три четверти, лицом к зрителю: правое плечо — с левого края торса (рука
+// в чёрном рукаве, поверх тела, near), левое — с правого края (голая рука, за телом, far)
+const ONNA_SHOULDER = { far: [17, 14], near: [11, 14] };
 
 // позы и замахи по ключевым кадрам: [доля анимации, правая кисть (в координатах спрайта: ступни на y = 39, центр
 // x = 12, смотрит вправо), наклон оружия (0 — вверх, по часовой — вперёд)]. Первый кадр — поза в покое.
@@ -182,7 +185,59 @@ export const ANIMS = {
     [1, [15, 21], 0.25]],
     disarm: [[0, [15, 21], 0.25], [0.18, [22, 15], 1.05], [0.36, [8, 14], -0.65], [0.7, [10, 17], -0.35],
       [1, [15, 21], 0.25]] },
+  // одноручная катана онна-муся (двуручный меч по сути, держит одной рукой). Ножны пристёгнуты у пояса и уходят
+  // назад-вниз за бедро, кисть на рукояти у пояса (по рисунку автора; первый ключ `hit` — поза ножен, в ракурсе
+  // короче — `len`). Атаковала — держит катану наголо (`guard`), 3 с без атак — вкладывает (`sheathe`).
+  // Удары только сбоку, без дуг: клинок разворачивается, только когда смотрит на зрителя (короткий в ракурсе).
+  // hit — из ножен: выхватить назад вбок, рубануть вперёд, остаться наголо; cut — то же из стойки наголо.
+  // Четвёртое число — длина клинка в ракурсе
+  katana: {
+    hit: [[0, [12, 22.5], 4.07, 0.67], [0.06, [18.4, 17.7], 4.07, 0.67], [0.1, [13, 19], 4.71, 1], [0.18, [9.5, 20.5], 4.71, 1],
+      [0.235, [12.5, 20], 4.74, 1], [0.262, [17, 19.5], 4.74, 0.1], [0.268, [18, 19.5], 1.57, 0.1], [0.3, [23, 19], 1.57, 1],
+      [0.5, [22, 18.5], 1.6, 1], [0.75, [17, 22], 2.2, 1], [1, [12.5, 25.5], 2.38, 1]],
+    cut: [[0, [12.5, 25.5], 2.38, 1], [0.06, [14, 23], 2.38, 0.1], [0.07, [14, 21.5], 4.71, 0.1], [0.18, [9.5, 20.5], 4.71, 1],
+      [0.235, [12.5, 20], 4.74, 1], [0.262, [17, 19.5], 4.74, 0.1], [0.268, [18, 19.5], 1.57, 0.1], [0.3, [23, 19], 1.57, 1],
+      [0.5, [22, 18.5], 1.6, 1], [0.75, [17, 22], 2.2, 1], [1, [12.5, 25.5], 2.38, 1]],
+    // укол (второй обычный удар, чередуется с cut): клинок через зрителя встаёт остриём вперёд, кисть отходит к
+    // дальнему бедру — клинок поперёк тела, — и выпад вперёд по прямой; клинок всё время горизонтален
+    thrust: [[0, [12.5, 25.5], 2.38, 1], [0.05, [13, 23], 2.38, 0.1], [0.06, [12.5, 22], 1.57, 0.1], [0.18, [9, 19.5], 1.57, 1],
+      [0.25, [8.5, 19.5], 1.57, 1], [0.3, [24, 19], 1.57, 1], [0.45, [24, 19], 1.57, 1], [0.7, [19, 21.5], 1.9, 1],
+      [1, [12.5, 25.5], 2.38, 1]],
+    // крит: долгий замах назад вбок, мгновенный рассекающий удар далеко вперёд со вспышкой-следом (рисует
+    // katanaFlash), задержка, затем стряхнуть кровь — клинок через зрителя резко вниз к земле (тибури)
+    crit: [[0, [12.5, 25.5], 2.38, 1], [0.05, [13, 23], 2.38, 0.1], [0.06, [12, 22], 4.71, 0.1], [0.16, [8, 20.5], 4.71, 1],
+      [0.27, [7.5, 20.5], 4.73, 1], [0.283, [15, 20], 4.73, 0.1], [0.288, [16, 20], 1.57, 0.1], [0.3, [25, 19], 1.57, 1],
+      [0.55, [25, 19], 1.57, 1], [0.6, [23, 20], 1.57, 0.1], [0.61, [22, 21], 2.38, 0.1], [0.66, [17, 24], 2.38, 1],
+      [0.72, [16, 24.5], 2.38, 1], [1, [12.5, 25.5], 2.38, 1]],
+    // из-за плеча (12.12, автор): клинок через зрителя заносится за ближнее плечо остриём назад-вверх, кисть у плеча;
+    // рубящий сверху вперёд-вниз по диагонали, кисть уходит низко вперёд
+    shoulder: [[0, [12.5, 25.5], 2.38, 1], [0.05, [13, 23], 2.38, 0.1], [0.06, [12, 20], -0.64, 0.1], [0.2, [10, 12.5], -0.64, 0.9],
+      [0.24, [9.5, 12], -0.7, 0.9], [0.3, [19, 16], 1.2, 1], [0.4, [21, 22], 2.3, 1], [0.6, [20, 23], 2.35, 1],
+      [1, [12.5, 25.5], 2.38, 1]],
+    // по диагонали перед собой (12.12, автор): клинок поднимается вперёд-вверх, кисть высоко впереди; рубящий наискось
+    // сверху-спереди вниз через себя к дальнему бедру, потом клинок через зрителя возвращается в стойку
+    diagonal: [[0, [12.5, 25.5], 2.38, 1], [0.18, [19, 13.5], 0.62, 1], [0.23, [19.5, 13], 0.58, 1], [0.3, [18, 19], 1.9, 1],
+      [0.4, [11, 24], 3.6, 1], [0.55, [10.5, 24.5], 3.7, 1], [0.62, [11, 24.5], 3.7, 0.1], [0.63, [12, 25], 2.38, 0.1],
+      [0.75, [12.5, 25.5], 2.38, 1], [1, [12.5, 25.5], 2.38, 1]],
+    // по диагонали снизу вверх (12.12, автор): клинок через зрителя опускается назад-вниз к дальнему бедру, рубящий
+    // снизу наискось вперёд-вверх, кисть уходит высоко вперёд; обратно через зрителя в стойку
+    rising: [[0, [12.5, 25.5], 2.38, 1], [0.05, [12.5, 24], 2.38, 0.1], [0.06, [11.5, 23.5], 4.1, 0.1], [0.17, [10, 23], 4.1, 1],
+      [0.23, [10.5, 23], 4.05, 1], [0.3, [19, 20], 1.6, 1], [0.4, [21, 13.5], 0.7, 1], [0.55, [21, 13], 0.65, 1],
+      [0.62, [19, 16], 0.65, 0.1], [0.63, [16, 21], 2.38, 0.1], [0.75, [12.5, 25.5], 2.38, 1], [1, [12.5, 25.5], 2.38, 1]],
+    // второй крит (12.12, автор: «такой же с замахом, с лучом-следом»): долго держит клинок за плечом, мгновенный
+    // удар наискось сверху вперёд-вниз — клинок не проходит дугой, разворачивается через зрителя, по линии удара луч
+    critShoulder: [[0, [12.5, 25.5], 2.38, 1], [0.05, [13, 23], 2.38, 0.1], [0.06, [12, 20], -0.64, 0.1],
+      [0.16, [10, 12.5], -0.64, 0.9], [0.27, [9.5, 12], -0.7, 0.9], [0.283, [14, 15], -0.7, 0.1], [0.288, [15, 16], 2.3, 0.1],
+      [0.3, [22, 23], 2.3, 1], [0.55, [22, 23], 2.3, 1], [0.75, [16, 24.5], 2.38, 1], [1, [12.5, 25.5], 2.38, 1]],
+    guard: [[0, [12.5, 25.5], 2.38, 1], [1, [12.5, 25.5], 2.38, 1]],
+    // вложить: клинок через зрителя разворачивается остриём к устью ножен, ложится на их ось и задвигается вдоль неё
+    // (кисть идёт строго по оси ножен — (0,8; −0,6) от позы ножен)
+    sheathe: [[0, [12.5, 25.5], 2.38, 1], [0.18, [15, 21.5], 2.38, 0.1], [0.2, [19.5, 16.5], 4.07, 0.1],
+      [0.42, [20.8, 15.9], 4.07, 0.67], [0.5, [20.8, 15.9], 4.07, 0.67], [1, [12, 22.5], 4.07, 0.67]],
+  free: [[0, [19, 23]], [0.14, [20, 21]], [0.3, [16, 20]], [0.6, [17, 22]], [1, [19, 23]]] },
 };
+// особые анимации оружия личных скинов: вид вещи (item.skin) и тип → ключ в ANIMS
+const SKIN_ANIMS = { 'onna:greatsword': 'katana' };
 // бросок сети или мешка — левой рукой: отвести и швырнуть вперёд
 const TOSS = [[0, [17, 17]], [0.3, [12, 10]], [0.55, [23, 13]], [1, [17, 17]]];
 
@@ -191,23 +246,187 @@ const ease = (k) => k * k * (3 - 2 * k);
 export function pose(keys, phase) {
   let i = 0;
   while (i < keys.length - 2 && phase > keys[i + 1][0]) i++;
-  const [t0, h0, r0] = keys[i], [t1, h1, r1] = keys[i + 1];
+  const [t0, h0, r0, l0 = 1] = keys[i], [t1, h1, r1, l1 = 1] = keys[i + 1];
   const k = ease(Math.max(0, Math.min(1, (phase - t0) / Math.max(1e-6, t1 - t0))));
-  return { hand: at(h0, h1, k), turn: r0 === undefined ? 0 : lerp(r0, r1, k) };
+  return { hand: at(h0, h1, k), turn: r0 === undefined ? 0 : lerp(r0, r1, k), len: lerp(l0, l1, k) };
 }
 
 // guard — наруч у плеча, wrist — цвет обмотки у запястья
 // bulk — бицепс: у плеча рука на пиксель толще
-function limb(ctx, from, to, color, guard = null, wrist = null, bulk = false) {
+// band — повязка на плече (бинт онна-муся)
+function limb(ctx, from, to, color, guard = null, wrist = null, bulk = false, band = null) {
   const n = Math.max(2, Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) * 1.5));
   for (let i = 0; i <= n; i++) {
     const k = i / n, big = bulk && k > 0.1 && k < 0.5;
-    ctx.fillStyle = wrist && k > 0.6 && k < 0.9 ? wrist : guard && k < (wrist ? 0.4 : 0.55) ? guard : color;
+    ctx.fillStyle = wrist && k > 0.6 && k < 0.9 ? wrist : band && k > 0.16 && k < 0.36 ? band
+      : guard && k < (wrist ? 0.4 : 0.55) ? guard : color;
     ctx.fillRect(Math.round(lerp(from[0], to[0], k)) - 1, Math.round(lerp(from[1], to[1], k)) - 1, big ? 3 : 2, big ? 3 : 2);
   }
 }
 
-function fist(ctx, p, color) {
+// руки онна-муся — мелким пикселем (полпикселя фигурки), как и она сама: рука в три точки толщиной, свет сверху,
+// тень снизу; band — бинт на плече, guard — наруч на предплечье
+function limbHD(ctx, from, to, color, band = null, guard = null) {
+  ctx.save();
+  ctx.scale(0.5, 0.5);
+  const a = [from[0] * 2, from[1] * 2], b = [to[0] * 2, to[1] * 2];
+  const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, n = Math.ceil(len * 1.5);
+  let nx = -(b[1] - a[1]) / len, ny = (b[0] - a[0]) / len;
+  if (ny < 0 || (ny === 0 && nx < 0)) { nx = -nx; ny = -ny; }
+  const pick = (k) => (band && k > 0.12 && k < 0.36 ? band : guard && k > 0.58 && k < 0.88 ? guard : color);
+  for (let i = 0; i <= n; i++) {
+    const k = i / n, x = a[0] + (b[0] - a[0]) * k, y = a[1] + (b[1] - a[1]) * k, c = pick(k);
+    ctx.fillStyle = c;
+    ctx.fillRect(Math.round(x) - 1, Math.round(y) - 1, 3, 3);
+  }
+  for (let i = 0; i <= n; i++) {
+    const k = i / n, x = a[0] + (b[0] - a[0]) * k, y = a[1] + (b[1] - a[1]) * k, c = pick(k);
+    // тёмная кромка с обеих сторон — иначе голая рука сливается с кожей тела
+    ctx.fillStyle = darker(c, 0.72);
+    ctx.fillRect(Math.round(x + nx * 2), Math.round(y + ny * 2), 1, 1);
+    ctx.fillStyle = darker(c, 0.84);
+    ctx.fillRect(Math.round(x - nx * 2), Math.round(y - ny * 2), 1, 1);
+    if (c === band && i % 2) ctx.fillRect(Math.round(x) - 1, Math.round(y) - 1, 3, 1);
+  }
+  ctx.restore();
+}
+
+function fistHD(ctx, p, color) {
+  ctx.save();
+  ctx.scale(0.5, 0.5);
+  const x = Math.round(p[0] * 2) - 2, y = Math.round(p[1] * 2) - 2;
+  ctx.fillStyle = darker(color, 0.7);
+  ctx.fillRect(x - 1, y, 6, 4);
+  ctx.fillRect(x, y - 1, 4, 6);
+  ctx.fillStyle = color;
+  ctx.fillRect(x, y, 4, 4);
+  ctx.fillStyle = darker(color, 1.08);
+  ctx.fillRect(x + 1, y, 2, 1);
+  ctx.fillStyle = darker(color, 0.8);
+  ctx.fillRect(x, y + 3, 4, 1);
+  ctx.restore();
+}
+
+// катана онна-муся: наголо после атаки, через KATANA_IDLE с без атак — в ножны (за KATANA_SHEATHE с).
+// Время атак — по часам отрисовки (drawGladiator), на самой фигуре ничего не хранится; для снимков можно задать
+// g.katanaIdle — сколько секунд назад была атака
+const KATANA_CRITS = ['crit', 'critShoulder'];
+// имя удара по его ключам (для луча крита)
+const katanaMove = (keys, anim) => Object.keys(anim).find((k) => anim[k] === keys);
+const KATANA_MOVES = ['cut', 'thrust', 'shoulder', 'diagonal', 'rising'];
+const KATANA_IDLE = 3, KATANA_SHEATHE = 1, katanaClock = { t: 0 }, katanaState = new WeakMap();
+function katanaKeys(g, anim, keys, phase) {
+  let st = katanaState.get(g);
+  if (!st) katanaState.set(g, st = { last: -1e9, saya: true, swinging: false });
+  if (g.katanaIdle !== undefined) st.last = katanaClock.t - g.katanaIdle;
+  const idle = katanaClock.t - st.last;
+  if (g.swing > 0 && g.anim === 'hit') {
+    if (!st.swinging) {
+      st.saya = g.katanaIdle !== undefined ? g.katanaIdle >= KATANA_IDLE + KATANA_SHEATHE : idle >= KATANA_IDLE + KATANA_SHEATHE;
+      st.n = (st.n || 0) + 1;
+      if (g.critSwing) st.c = (st.c || 0) + 1;
+    }
+    st.swinging = true;
+    if (g.katanaIdle === undefined) st.last = katanaClock.t;
+    // из ножен — всегда удар из ножен; наголо — крит, иначе обычные по очереди (KATANA_MOVES) (g.katanaMove — для снимков)
+    const move = g.katanaMove || (st.saya ? 'hit' : g.critSwing ? KATANA_CRITS[(st.c || 0) % KATANA_CRITS.length] : KATANA_MOVES[st.n % KATANA_MOVES.length]);
+    return [anim[move], phase];
+  }
+  st.swinging = false;
+  if (keys !== anim.hit) return [keys, phase];
+  if (idle < KATANA_IDLE) return [anim.guard, 0];
+  if (idle < KATANA_IDLE + KATANA_SHEATHE) return [anim.sheathe, (idle - KATANA_IDLE) / KATANA_SHEATHE];
+  return [anim.hit, 0];
+}
+
+// вспышка-след крита онна-муся: тонкий белый луч с розовой каймой по линии удара (from → to, в точках фигуры),
+// гаснет за ~0,2 удара
+const KATANA_FLASH = { crit: [[-2, 19.5], [36, 19.5]], critShoulder: [[3, 5], [33, 35]] };
+function katanaFlash(ctx, phase, [from, to]) {
+  if (phase < 0.285 || phase > 0.5) return;
+  const a = 1 - (phase - 0.285) / 0.215, L = Math.hypot(to[0] - from[0], to[1] - from[1]);
+  ctx.save();
+  ctx.translate(from[0], from[1]);
+  ctx.rotate(Math.atan2(to[1] - from[1], to[0] - from[0]));
+  ctx.globalAlpha = a;
+  ctx.fillStyle = '#ff8fb0';
+  ctx.fillRect(3, -1, L - 6, 2);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, -0.5, L, 1);
+  ctx.globalAlpha = a * 0.6;
+  ctx.fillStyle = '#ffd6e2';
+  for (const [x, w, y] of [[4, 5, -2.5], [L * 0.35, 7, 1.5], [L * 0.7, 4, -2]]) ctx.fillRect(x, y, w, 0.5);
+  ctx.restore();
+}
+
+// кисть в перчатке, сжатая на рукояти катаны (мелким пикселем, вдоль рукояти): большой палец сверху у цубы, четыре
+// пальца обхватывают рукоять поперёк, между ними тёмные щели, костяшки со светлым бликом, тыльная сторона — к запястью
+const GRIP_HAND = [
+  '..TTt.',
+  'BBFFFK',
+  'BBfffk',
+  'BBFFFK',
+  'BBfffk',
+  'BBFFK.',
+  '.bb...'];
+const GRIP_INK = { T: '#2a2430', t: '#5d5268', B: '#2e2834', b: '#221d27', F: null, f: '#100e13', K: '#6a5e75', k: '#3d3546' };
+function gripHand(ctx, hand, turn, color) {
+  ctx.save();
+  ctx.translate(hand[0], hand[1]);
+  ctx.rotate(turn);
+  ctx.scale(0.5, 0.5);
+  GRIP_HAND.forEach((row, j) => {
+    for (let i = 0; i < row.length; i++) {
+      if (row[i] === '.') continue;
+      ctx.fillStyle = GRIP_INK[row[i]] || color;
+      ctx.fillRect(i - 3, j - 3.5, 1, 1);
+    }
+  });
+  ctx.restore();
+}
+
+// шнур с белой кистью у головки катаны: висит вниз и отстаёт от движения — конец сносит против скорости головки
+// (скорость — по позе чуть раньше в той же анимации), шнур провисает дугой
+function katanaCord(ctx, g, anim, keys, phase, art) {
+  if (!art.pommel) return;
+  const end = (ph) => {
+    const { hand, turn, len } = pose(keys, Math.max(0, ph));
+    const d = (art.pommel[1] + 0.5) * art.k * len;
+    return [hand[0] - Math.sin(turn) * d, hand[1] + Math.cos(turn) * d];
+  };
+  const p0 = end(phase), prev = end(phase - 0.04);
+  const L = 6.5;
+  let vx = (p0[0] - prev[0]) * 1.6, vy = (p0[1] - prev[1]) * 1.6;
+  if (!(g.swing > 0)) vx = vy = 0;
+  let ex = -vx, ey = L - vy;
+  const n = Math.hypot(ex, ey) || 1;
+  ex = p0[0] + ex / n * L;
+  ey = p0[1] + ey / n * L;
+  const mx = (p0[0] + ex) / 2 + (ey - p0[1]) * 0.15, my = (p0[1] + ey) / 2 + 0.8;
+  ctx.save();
+  ctx.scale(0.5, 0.5);
+  const steps = 12;
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps, u = 1 - t;
+    const x = (u * u * p0[0] + 2 * u * t * mx + t * t * ex) * 2, y = (u * u * p0[1] + 2 * u * t * my + t * t * ey) * 2;
+    ctx.fillStyle = i % 3 === 1 ? '#c8142f' : '#ff8fb0';
+    ctx.fillRect(Math.round(x), Math.round(y), 1, 1);
+  }
+  // узел и кисть: висит строго вниз от конца шнура
+  const x = Math.round(ex * 2), y = Math.round(ey * 2);
+  ctx.fillStyle = '#ef3a52';
+  ctx.fillRect(x - 1, y, 2, 1);
+  ctx.fillStyle = '#f4f0f2';
+  ctx.fillRect(x - 1, y + 1, 2, 3);
+  ctx.fillStyle = '#d3cbd4';
+  ctx.fillRect(x, y + 1, 1, 3);
+  ctx.fillRect(x - 1, y + 4, 1, 1);
+  ctx.fillStyle = '#f4f0f2';
+  ctx.fillRect(x, y + 4, 1, 1);
+  ctx.restore();
+}
+
+function fistLow(ctx, p, color) {
   ctx.fillStyle = color;
   ctx.fillRect(Math.round(p[0]) - 1, Math.round(p[1]) - 1, 3, 3);
   ctx.fillStyle = darker(color, 0.75);
@@ -215,13 +434,56 @@ function fist(ctx, p, color) {
 }
 
 // drill — руки на разминке: [дальняя кисть, ближняя кисть], оружие отложено
-function drawArms(ctx, g, look, bob, drill = null) {
+// layer — у онна-муся руки в два слоя: 'far' — дальняя рука, рисуется до тела (за ним), 'near' — ближняя, после
+function drawArms(ctx, g, look, bob, drill = null, layer = null) {
   // у тёмного лорда руки — рукава, кисти — перчатки (look.arm, look.handFar, look.handNear)
-  const skin = look.arm || look.skin, skinD = darker(skin, 0.8), guard = '#3f3833';
-  const glove = (c) => (c === skinD ? look.handFar : look.handNear) || c;
+  const onna = look.kind === 'onna';
+  // у онна-муся наоборот: ближняя рука (передний слой) — в чёрном рукаве хаори и перчатке, дальняя — голая с бинтом
+  let skin = look.arm || look.skin, skinD = look.armFar || darker(skin, 0.8);
+  if (onna) [skin, skinD] = [skinD, skin];
+  const guard = '#3f3833';
+  const glove = onna ? (c) => (c === look.armFar ? look.handFar : c) : (c) => (c === skinD ? look.handFar : look.handNear) || c;
+  const fist = onna ? fistHD : fistLow;
+  // у онна-муся плечи — по краям торса (она развёрнута к зрителю в три четверти), а не у шеи
+  const SH = onna ? ONNA_SHOULDER : SHOULDER;
   // у черепахи на обеих руках у запястья — светлые обмотки, наручи у плеча — только с доспехом от 3 редкости
   // у качка руки голые и с бицепсами, с доспехом от 3 редкости — наручи цвета брони на предплечьях
-  const arm = look.kind === 'jock' || look.kind === 'samurai' || look.kind === 'darklord' || look.kind === 'gachi'
+  // онна-муся: дальняя рука — в широком рукаве хаори (свисает под локтем, с красной подкладкой и сакурой), ближняя —
+  // голая, с бинтом на плече и наручем на предплечье с 3 редкости доспеха
+  const arm = onna ? (from, to, color, k0 = 0, k1 = 1) => {
+    if (color !== look.armFar) {
+      limbHD(ctx, from, to, color, look.band, look.armGuard);
+      return;
+    }
+    // рукав хаори — стройный: у плеча уже, к запястью чуть расширяется колоколом; свет по внешней стороне, тень по
+    // внутренней, у запястья — красная подкладка и пара лепестков сакуры. Без широких свисающих кусков — они
+    // сливались в чёрный квадрат и закрывали тело
+    ctx.save();
+    ctx.scale(0.5, 0.5);
+    const a = [from[0] * 2, from[1] * 2], b = [to[0] * 2, to[1] * 2];
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, n = Math.ceil(len * 2);
+    const ux = (b[0] - a[0]) / len, uy = (b[1] - a[1]) / len;
+    // нормаль наружу (от тела — влево на экране)
+    let nx = -uy, ny = ux;
+    if (nx > 0) { nx = -nx; ny = -ny; }
+    for (let i = 0; i <= n; i++) {
+      const f = i / n, k = k0 + (k1 - k0) * f, cx = a[0] + (b[0] - a[0]) * f, cy = a[1] + (b[1] - a[1]) * f;
+      const half = 1 + (k > 0.55 ? (k - 0.55) * 3.2 : 0);
+      for (let d = -Math.ceil(half); d <= Math.ceil(half); d++) {
+        const x = Math.round(cx + nx * d), y = Math.round(cy + ny * d);
+        const edge = Math.abs(d) >= Math.ceil(half);
+        ctx.fillStyle = k > 0.93 ? (d < 0 ? '#8c0c20' : '#b5163a') : edge ? (d > 0 ? '#0c0a0e' : '#55495e') : d < 0 ? '#3a3242' : color;
+        ctx.fillRect(x, y, 1, 1);
+      }
+    }
+    if (k0 <= 0.72 && k1 >= 0.72) {
+      const f = (0.72 - k0) / (k1 - k0), [px, py] = [Math.round(a[0] + (b[0] - a[0]) * f), Math.round(a[1] + (b[1] - a[1]) * f)];
+      ctx.fillStyle = '#f7a6c8';
+      ctx.fillRect(px, py, 1, 1);
+      ctx.fillRect(px + 1, py + 1, 1, 1);
+    }
+    ctx.restore();
+  } : look.kind === 'jock' || look.kind === 'samurai' || look.kind === 'darklord' || look.kind === 'gachi'
     ? (from, to, color) => limb(ctx, from, to, color, look.armUpper || null, look.armGuard,
       look.kind === 'jock' || look.kind === 'gachi')
     : (from, to, color, cover = null) => limb(ctx, from, to, color, look.wraps ? look.armGuard : cover, look.wraps);
@@ -230,19 +492,32 @@ function drawArms(ctx, g, look, bob, drill = null) {
   // поверх наплечника (front — что перерисовать сверху)
   let front = null;
   const sode = () => {
+    // у онна-муся кисть с катаной поверх свободной руки: на замахе рука с оружием проходит перед грудью
+    if (onna) {
+      if (front) front();
+      return;
+    }
     if (look.kind === 'gachi') ctx.drawImage(strapSprite(look.body), 12, 9);
     else if (!look.sode) return;
     else ctx.drawImage(sodeSprite(look.sode), 13, 10);
     if (front) front();
   };
+  // какой слой рисуем: у онна-муся дальняя рука — до тела, остальное — после
+  const far = !onna || layer !== 'near', near = !onna || layer !== 'far';
   ctx.save();
   ctx.translate(-SPRITE.x, -SPRITE.foot - bob);
+  // у онна-муся дальняя (голая) рука — с правого края торса: ей достаётся правая из двух кистей
+  if (drill && onna) drill = [drill[1], drill[0]];
   if (drill) {
-    arm(SHOULDER.far, drill[0], skinD);
-    fist(ctx, drill[0], glove(skinD));
-    arm(SHOULDER.near, drill[1], skin);
-    fist(ctx, drill[1], glove(skin));
-    sode();
+    if (far) {
+      arm(SH.far, drill[0], skinD);
+      fist(ctx, drill[0], glove(skinD));
+    }
+    if (near) {
+      arm(SH.near, drill[1], skin);
+      fist(ctx, drill[1], glove(skin));
+      sode();
+    }
     ctx.restore();
     return;
   }
@@ -252,26 +527,36 @@ function drawArms(ctx, g, look, bob, drill = null) {
     // кулаки: дальний чуть выше, ближний ниже; бьют по очереди
     const swing = g.swing > 0 && g.anim === 'hit' ? Math.sin(phase * Math.PI) : 0;
     const jab = (g.jab || 0) % 2;
-    const far = jab === 0 ? at([16, 14], [23, 13], swing) : [16, 14];
-    const near = jab === 1 ? at([18, 17], [24, 15], swing) : [18, 17];
-    arm(SHOULDER.far, far, skinD);
-    fist(ctx, far, glove(skinD));
-    arm(SHOULDER.near, near, skin);
-    fist(ctx, near, glove(skin));
-    sode();
+    let farHand = jab === 0 ? at([16, 14], [23, 13], swing) : [16, 14];
+    let nearHand = jab === 1 ? at([18, 17], [24, 15], swing) : [18, 17];
+    if (onna) [farHand, nearHand] = [nearHand, farHand];
+    if (far) {
+      arm(SH.far, farHand, skinD);
+      fist(ctx, farHand, glove(skinD));
+    }
+    if (near) {
+      arm(SH.near, nearHand, skin);
+      fist(ctx, nearHand, glove(skin));
+      sode();
+    }
     ctx.restore();
     return;
   }
-  const anim = ANIMS[type] || ANIMS.sword;
-  const keys = g.swing > 0 && anim[g.anim] && (g.animType || type) === type ? anim[g.anim] : anim.hit;
-  const { hand, turn } = pose(keys, g.swing > 0 && keys !== anim.hit || g.anim === 'hit' ? phase : 0);
+  const anim = ANIMS[g.weapon && SKIN_ANIMS[g.weapon.skin + ':' + type]] || ANIMS[type] || ANIMS.sword;
+  let keys = g.swing > 0 && anim[g.anim] && (g.animType || type) === type ? anim[g.anim] : anim.hit;
+  let animPhase = g.swing > 0 && keys !== anim.hit || g.anim === 'hit' ? phase : 0;
+  if (onna && anim === ANIMS.katana) [keys, animPhase] = katanaKeys(g, anim, keys, animPhase);
+  const { hand: hand0, turn, len } = pose(keys, animPhase);
+  // у онна-муся кисть без округления — иначе клинок, вдвигаемый в ножны, сходит с их оси
+  const hand = hand0;
   const weaponAt = () => {
     if (!g.weapon) return;
     const art = weaponSprite(type, tierOf(g.weapon), g.weapon.skin);
     ctx.save();
-    ctx.translate(Math.round(hand[0]), Math.round(hand[1]));
+    ctx.translate(onna ? hand[0] : Math.round(hand[0]), onna ? hand[1] : Math.round(hand[1]));
     ctx.rotate(turn);
-    ctx.scale(art.k, art.k);
+    // в ракурсе (клинок на зрителя) сжимается и изгиб — иначе короткий изогнутый клинок торчит вбок крючком
+    ctx.scale(art.k * Math.min(1, len * 2.5), art.k * len);
     // световой меч: клинок сияет своим цветом, рукоять — без ореола
     if (art.blade) {
       ctx.save();
@@ -283,13 +568,77 @@ function drawArms(ctx, g, look, bob, drill = null) {
     ctx.drawImage(art.canvas, -art.px, -art.py);
     ctx.restore();
   };
+  // ножны онна-муся: всегда на бедре в позе первого ключа удара; поверх клинка — в покое катана в них
+  const sayaAt = () => {
+    const art = weaponSprite(type, tierOf(g.weapon), g.weapon.skin), [, at, rot, len] = anim.hit[0];
+    if (!art.saya) return;
+    ctx.save();
+    ctx.translate(at[0], at[1]);
+    ctx.rotate(rot);
+    ctx.scale(art.k, art.k * len);
+    ctx.drawImage(art.saya, -art.sayaPx, -art.sayaPy);
+    ctx.restore();
+  };
+  if (onna && anim === ANIMS.katana) {
+    // правая рука — главная: в чёрном рукаве и перчатке, с ближнего плеча, поверх тела, рубит катаной; левая — голая
+    // с бинтом, вспомогательная: с дальнего плеча, за телом, на ударе уходит назад для равновесия (автор)
+    if (far) {
+      const free = pose(anim.free, g.swing > 0 && g.anim === 'hit' ? phase : 0).hand;
+      arm(SH.far, free, skinD);
+      fist(ctx, free, skinD);
+    }
+    if (near) {
+      // рука с катаной сгибается в локте наружу (влево), если кисть ближе вытянутой руки — у ножен локоть сбоку
+      const L = 5.4, d = Math.hypot(hand[0] - SH.near[0], hand[1] - SH.near[1]);
+      if (d < 2 * L) {
+        const ux = (hand[0] - SH.near[0]) / d, uy = (hand[1] - SH.near[1]) / d, h = Math.sqrt(L * L - d * d / 4);
+        let nx = -uy, ny = ux;
+        if (nx > 0) { nx = -nx; ny = -ny; }
+        const elbow = [(SH.near[0] + hand[0]) / 2 + nx * h, (SH.near[1] + hand[1]) / 2 + ny * h];
+        arm(SH.near, elbow, skin, 0, 0.5);
+        arm(elbow, hand, skin, 0.5, 1);
+      } else arm(SH.near, hand, skin);
+      // клинок внутри ножен не рисуется вовсе (вырезаем полосу ножен до устья): изогнутый клинок, вдвигаемый по
+      // прямой, иначе чуть выглядывал из-под ножен
+      const art = weaponSprite(type, tierOf(g.weapon), g.weapon.skin), [, at, rot, slen] = anim.hit[0];
+      ctx.save();
+      // только когда клинок входит в ножны или выходит из них — иначе резало бы удары, проходящие над ножнами
+      if (art.saya && (keys === anim.sheathe || keys === anim.hit && animPhase < 0.1)) {
+        ctx.beginPath();
+        ctx.rect(-200, -200, 400, 400);
+        ctx.save();
+        ctx.translate(at[0], at[1]);
+        ctx.rotate(rot);
+        ctx.scale(art.k, art.k * slen);
+        ctx.rect(-art.sayaPx, -art.sayaPy - 4, art.saya.width, art.sayaPy - art.py + art.sayaMouth + 4);
+        ctx.restore();
+        ctx.clip('evenodd');
+      }
+      weaponAt();
+      ctx.restore();
+      if (g.critSwing && g.swing > 0 && g.anim === 'hit' && KATANA_FLASH[katanaMove(keys, anim)]) katanaFlash(ctx, animPhase, KATANA_FLASH[katanaMove(keys, anim)]);
+      sayaAt();
+      katanaCord(ctx, g, anim, keys, animPhase, weaponSprite(type, tierOf(g.weapon), g.weapon.skin));
+      gripHand(ctx, hand, turn, look.handFar);
+    }
+    ctx.restore();
+    return;
+  }
+  if (onna && !near) {
+    // чужое оружие — в дальней руке; в слое 'far' только сама рука, оружие и кулак — поверх тела
+    arm(SH.far, hand, skinD);
+    ctx.restore();
+    return;
+  }
   if (anim.two) {
     // двуручное — обеими руками: правая у гарды, левая ниже по рукояти
     const low = [hand[0] - Math.sin(turn) * anim.two, hand[1] + Math.cos(turn) * anim.two];
-    arm(SHOULDER.far, hand, skinD, guard);
-    fist(ctx, hand, glove(skinD));
+    if (far) {
+      arm(SH.far, hand, skinD, guard);
+      fist(ctx, hand, glove(skinD));
+    }
     weaponAt();
-    arm(SHOULDER.near, low, skin);
+    arm(SH.near, low, skin);
     fist(ctx, low, glove(skin));
     front = () => {
       weaponAt();
@@ -300,7 +649,7 @@ function drawArms(ctx, g, look, bob, drill = null) {
     ctx.restore();
     return;
   }
-  arm(SHOULDER.far, hand, skinD, guard);
+  if (far) arm(SH.far, hand, skinD, guard);
   weaponAt();
   fist(ctx, hand, glove(skinD));
   front = () => {
@@ -309,25 +658,25 @@ function drawArms(ctx, g, look, bob, drill = null) {
   };
   // левая рука: щит, моток сети, мешок или пустая у груди; бросая сеть или мешок — замах вперёд
   const tossing = g.swing > 0 && g.anim === 'toss';
-  const rest = tossing ? pose(TOSS, phase).hand : null;
+  const rest = tossing ? pose(TOSS, phase).hand : anim.free ? pose(anim.free, g.swing > 0 && g.anim === 'hit' ? phase : 0).hand : null;
   if (look.shield !== 'none') {
     const pos = [17 + (g.swing > 0 && g.anim === 'hit' ? Math.sin(phase * Math.PI) : 0), 17];
-    arm(SHOULDER.near, pos, skin);
+    arm(SH.near, pos, skin);
     const art = shieldSprite(look.shield, look.design, look.color);
     ctx.drawImage(art, Math.round(pos[0] - art.width / 2 + 1), Math.round(pos[1] - art.height / 2));
   } else if (look.net && !tossing) {
     const pos = [17, 16];
-    arm(SHOULDER.near, pos, skin);
+    arm(SH.near, pos, skin);
     ctx.drawImage(netHandSprite(), Math.round(pos[0]) - 4, Math.round(pos[1]) - 1);
     fist(ctx, pos, glove(skin));
   } else if (look.sand && !tossing) {
     const pos = [17, 18];
-    arm(SHOULDER.near, pos, skin);
+    arm(SH.near, pos, skin);
     ctx.drawImage(sandSprite(), Math.round(pos[0]) - 4, Math.round(pos[1]) - 1);
     fist(ctx, pos, glove(skin));
   } else {
     const pos = rest || [17, 17];
-    arm(SHOULDER.near, pos, skin);
+    arm(SH.near, pos, skin);
     fist(ctx, pos, glove(skin));
   }
   sode();
@@ -351,6 +700,7 @@ function drawLion(ctx, g, t) {
 }
 
 export function drawGladiator(ctx, g, t, scene) {
+  katanaClock.t = t;
   if (g.lion) {
     drawLion(ctx, g, t);
     if (scene === 'arena') drawStatus(ctx, g, t);
@@ -413,15 +763,20 @@ export function drawGladiator(ctx, g, t, scene) {
   if (lying) {
     // павший на арене — как упал
     if (g.face < 0) ctx.scale(-1, 1);
-    ctx.drawImage(lyingSprite(look, fate === 'dead'), -12, -8);
+    const body = lyingSprite(look, fate === 'dead');
+    ctx.drawImage(body, -12, -8, 24, body.height * 24 / body.width);
     ctx.restore();
     return;
   }
   ctx.scale(g.face < 0 ? -1 : 1, 1);
   const bob = g.walking ? (frame === 'walk1' ? 1 : 0) : Math.max(0, lift);
-  ctx.drawImage(sprite, -SPRITE.x, -SPRITE.foot - bob);
   // у присевшего тело ниже на 7 пикселей — руки тоже
-  if (frame === 'stand' || frame === 'walk1' || frame === 'walk2' || hands) drawArms(ctx, g, look, hands ? lift : bob, hands);
+  const arms = frame === 'stand' || frame === 'walk1' || frame === 'walk2' || hands;
+  // у онна-муся дальняя рука — за телом: рисуется до него (в белом силуэте удара — всё поверх, как у всех)
+  const split = look.kind === 'onna' && !(g.flash > 0.08);
+  if (arms && split) drawArms(ctx, g, look, hands ? lift : bob, hands, 'far');
+  ctx.drawImage(sprite, -SPRITE.x, -SPRITE.foot - bob, SPRITE.w, SPRITE.h);
+  if (arms) drawArms(ctx, g, look, hands ? lift : bob, hands, split ? 'near' : null);
   ctx.restore();
   if (scene === 'arena' && g.stunT > 0 && g.fate === 'fight' && !g.dazed) {
     // накинутая сеть

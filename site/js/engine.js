@@ -10,7 +10,8 @@ import { OWN_SKINS } from './art.js';
 // у какого личного скина какое оружие особое (одноручный и двуручный меч качка; двуручная катана и яри самурая; световые мечи тёмного лорда).
 // Кузня и перековка дают им только эти виды — другое оружие можно лишь подобрать в бою
 export const SKIN_WEAPONS = { jock: ['sword', 'greatsword'], samurai: ['greatsword', 'spear'], darklord: ['sword', 'greatsword', 'rapier'],
-  gachi: ['hammer'] };
+  gachi: ['hammer'], onna: ['greatsword'] };
+// у онна-муся двуручный меч — одноручная катана: все свойства двуручного, другой только вид и анимации (draw.js)
 // победная музыка личного скина и её длина (с): играет, когда он остался на арене один с огоньком (раз на огонёк) или
 // выстоял против всех в бою за парагон; пока играет, бой не кончается — победитель ликует, итоги после
 // имена стороны дуэли: «A», «A и B», «A, B и C»
@@ -1772,7 +1773,10 @@ export class Game {
   }
 
   // замах на экране: hit — удар, throw — бросок копья, toss — бросок сети или мешка, disarm — рывок трезубцем
+  // critSwing — замах кончился критом (только для рисунка: у онна-муся свой удар на крит); двуручник рубит нескольких
+  // за один замах — замах перезапускается на каждого, крит любого из них не сбрасывается
   _startSwing(g, anim, length = 0) {
+    if (!(g.anim === anim && g.swing > 0 && g.swing === g.swingMax)) g.critSwing = false;
     g.anim = anim;
     g.animType = g.weapon ? g.weapon.type : 'fists';
     g.swingMax = length || typeOf(g).anim || 0.3;
@@ -1946,6 +1950,7 @@ export class Game {
     }
     // крит решается до щита: отбитый крит бьёт по щиту сильнее
     const crit = this.random() < critOf(w) * (spear ? SPEAR.critMult : 1);
+    if (crit && !ranged) a.critSwing = true;
     if (this._blocked(d, crit, w)) return;
     // копьё пробивает часть брони, а брошенное — бо́льшую часть
     const pierce = (ranged ? type.throwPierce : type.pierce) || 0;
