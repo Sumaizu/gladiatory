@@ -93,16 +93,16 @@ button.armed { border-color: var(--warn); color: var(--warn); }
 .rules-commands dd { margin: 0; color: var(--muted); }
 .rules-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px 16px; border-top: 1px solid var(--line); }
 .rules-foot button { min-width: 8em; }
-.welcome { width: min(620px, calc(100vw - 32px)); }
+.welcome { width: min(660px, calc(100vw - 32px)); }
 .welcome .quick { margin: 12px 0 0; }
 .welcome .quick li { padding-left: 2px; }
 .guide-share {
-  margin: 14px 0 10px; padding: 12px 14px; border-radius: 12px; background: var(--glow);
-  border: 1px solid var(--frame); display: grid; gap: 8px;
+  margin: 14px 0 14px; padding: 10px 10px 10px 14px; border-radius: 12px; background: var(--glow);
+  border: 1px solid var(--frame); display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
 }
-.guide-share .row { display: flex; gap: 8px; }
-.guide-share a { color: var(--accent); }
-.offscreen { position: fixed; left: -9999px; top: 0; }
+.guide-share p { flex: 1 1 220px; white-space: nowrap; }
+@media (max-width: 700px) { .guide-share p { white-space: normal; } }
+.guide-share .button, .guide-share button { flex: none; }
 @media (max-width: 560px) {
   .rules-commands { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .rules-commands dd { margin-bottom: 6px; }

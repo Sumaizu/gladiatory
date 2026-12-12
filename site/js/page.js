@@ -229,11 +229,6 @@ $('toggle-settings').addEventListener('click', toggleSettings);
 $('toggle-link').addEventListener('click', () => showLinkPanel(linkPanel.hidden));
 $('copy').addEventListener('click', () => copyLink());
 // при открытии страницы — краткое «че как» со ссылкой на гайд (12.12, просьба автора); правил отдельно больше нет — всё в гайде
-// ссылка на гайд — словом в тексте; кнопка копирует полный адрес (поле скрыто, оно нужно только для запасного копирования)
-const guideLink = Object.assign(document.createElement('textarea'), { value: new URL('guide/', location.href.split(/[?#]/)[0]).href });
-guideLink.className = 'offscreen';
-document.body.append(guideLink);
-$('guide-copy').addEventListener('click', () => copyLink(guideLink, $('guide-copy')));
 for (const id of ['welcome-x', 'welcome-close']) $(id).addEventListener('click', () => $('welcome').close());
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') showLinkPanel(false);
