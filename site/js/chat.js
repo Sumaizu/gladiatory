@@ -61,8 +61,10 @@ export function chatMessage(msg) {
     mod: msg.tags.get('mod') === '1' || badges.includes('broadcaster/') || badges.includes('moderator/') };
 }
 
+// streamer — пишет сам владелец канала (значок broadcaster): ему можно смотреть чужие карточки «@ник проф»
 export function chatMeta(msg) {
-  return { login: msg.nick.toLowerCase(), color: msg.tags.get('color') || '' };
+  return { login: msg.nick.toLowerCase(), color: msg.tags.get('color') || '',
+    streamer: (msg.tags.get('badges') || '').includes('broadcaster/') };
 }
 
 export class TwitchChat {

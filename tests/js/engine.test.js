@@ -1521,6 +1521,21 @@ test('одноручная катана Seruka: её двуручный меч �
   eq([b.weapon, b.weapon.skin, b.weapon.type], [katana, 'onna', 'greatsword']);
 });
 
+test('стример смотрит чужую карточку через «@ник проф», сам в игру не входит; зрителю так нельзя', () => {
+  const g = game({ settings: { death: 0 } });
+  join(g, 'B');
+  g.feed('Host', '@B проф', { login: 'host', streamer: true });
+  eq(g.cards.map((c) => c.login), ['b']);
+  eq(g.members.has('host'), false);
+  // нет такого в игре — ничего
+  g.feed('Host', '@nobody профиль', { login: 'host', streamer: true });
+  eq(g.cards.map((c) => c.login), ['b']);
+  // зритель так не может
+  g.cards = [];
+  g.feed('C', '@b проф', { login: 'c' });
+  eq(g.cards.map((c) => c.login), []);
+});
+
 test('крит помечает замах (critSwing — для удара на крит у онна-муся), новый замах метку снимает', () => {
   const g = game({ settings: { death: 0 } });
   const [a, b] = join(g, 'A', 'B');

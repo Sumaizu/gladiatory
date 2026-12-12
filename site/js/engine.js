@@ -372,6 +372,13 @@ export class Game {
       if (meta.mod && this.settings.chat_commands) this._modCommand(COMMANDS.get(first));
       return;
     }
+    // стример смотрит чужую карточку: «@ник проф» — карточка того, кто сейчас в игре; сам стример от этого в игру
+    // не входит
+    if (meta.streamer && first.startsWith('@') && CARD_WORDS.has(words[1] || '')) {
+      const target = this.members.get(first.slice(1));
+      if (target) this._showCard(target);
+      return;
+    }
     let g = this.members.get(login);
     if (!g) g = this._join(login, name || login, meta.color);
     // сменил цвет в твиче — ник в игре меняется вместе с ним
