@@ -634,7 +634,8 @@ export function drawLabel(ctx, g, scene, highlight, mark = null) {
     ctx.strokeStyle = 'rgba(20,16,30,.85)';
     ctx.strokeText(g.name, cx, top + 1);
   }
-  if (star === 'rainbow' || star === 'gem' || star === 'glare' || star === 'heart' || star === 'snow' || star === 'sakura') {
+  if (star === 'rainbow' || star === 'gem' || star === 'glare' || star === 'heart' || star === 'snow'
+    || star === 'sakura') {
     // подсветка — размытая копия ника под ним, каждая буква светится своим цветом
     ctx.save();
     ctx.filter = 'blur(1.2px)';
@@ -643,7 +644,9 @@ export function drawLabel(ctx, g, scene, highlight, mark = null) {
     ctx.restore();
   }
   ctx.fillText(g.name, cx, top + 1);
-  if (star === 'rainbow' || star === 'glare' || star === 'heart' || star === 'snow' || star === 'sakura') drawGloss(ctx, g.name, cx, top + 1, GLOSS.rainbow);
+  if (star === 'rainbow' || star === 'glare' || star === 'heart' || star === 'snow' || star === 'sakura') {
+    drawGloss(ctx, g.name, cx, top + 1, GLOSS.rainbow);
+  }
   if (star === 'gem') gemShine(ctx, g.name, cx, top + 1, x0, nameW);
   // красный череп (убил насмерть) — слева от плашки, огонёк (серия без падений) — справа
   if (!g.lion && g.skull > 0) drawSkull(ctx, left - 14, top - 11);

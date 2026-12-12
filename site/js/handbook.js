@@ -168,7 +168,7 @@ function render() {
     toc.append(link);
   }
   document.getElementById('guide').append(lead(), quick(), commands(), battles(), stats(), weapons(), gear(),
-    p('Все правила со всеми числами — кнопка «Правила» на ', h('a', '', 'странице игры'), '.'));
+    p('Правила с точными числами — кнопка «Правила» на ', h('a', '', 'странице игры'), '.'));
   const back = document.querySelector('#guide > p:last-child a');
   back.href = '../';
   if (location.hash) {
