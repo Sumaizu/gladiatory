@@ -20,7 +20,6 @@
       <button type="button" id="reset" title="Стереть всех гладиаторов канала" disabled>Сброс</button>
       <button type="button" id="toggle-settings" aria-expanded="false" aria-controls="settings">Настройки</button>
       <button type="button" id="toggle-link" aria-expanded="false" aria-controls="link-panel">Ссылка для OBS</button>
-      <button type="button" id="open-rules">Правила</button>
       <a class="button" id="open-guide" href="guide/" target="_blank" rel="noopener">Гайд</a>
     </form>
     <section class="panel popover" id="link-panel" hidden>
@@ -122,20 +121,8 @@
     </div>
   </div>
   <footer class="rules-foot">
-    <button type="button" id="welcome-rules">Все правила</button>
     <a class="button" href="guide/" target="_blank" rel="noopener">Открыть гайд</a>
     <button type="button" class="primary" id="welcome-close">Понятно</button>
-  </footer>
-</dialog>
-<dialog class="rules" id="rules" aria-labelledby="rules-title">
-  <header class="rules-head">
-    <h2 id="rules-title"></h2>
-    <button type="button" class="rules-x" id="rules-x" aria-label="Закрыть">×</button>
-  </header>
-  <div class="rules-body" id="rules-body"></div>
-  <footer class="rules-foot">
-    <a class="button" href="guide/" target="_blank" rel="noopener">Подробный гайд</a>
-    <button type="button" class="primary" id="rules-close">Закрыть</button>
   </footer>
 </dialog>
 <script type="module" src="js/page.js"></script>

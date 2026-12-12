@@ -2488,7 +2488,7 @@ test('сдаться командой нельзя: «сдаюсь» — про�
 
 // движковые тесты не трогают отрисовку — а синтаксическая ошибка в ней ломает весь оверлей; проверяем, что модули грузятся
 test('все модули оверлея и страницы загружаются без синтаксических ошибок', async () => {
-  for (const name of ['draw', 'view', 'art', 'rules', 'stars', 'sound', 'demo', 'chat', 'config', 'overlay', 'page']) {
+  for (const name of ['draw', 'view', 'art', 'handbook', 'stars', 'sound', 'demo', 'chat', 'config', 'overlay', 'page']) {
     try {
       await import('../../site/js/' + name + '.js');
     } catch (error) {

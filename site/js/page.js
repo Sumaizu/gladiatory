@@ -1,5 +1,4 @@
 import { clean, fromQuery, toQuery } from './config.js';
-import { RULES_TITLE, renderRules } from './rules.js';
 
 const STORAGE_KEY = 'gladiatory.settings';
 const NUMBERS = ['ludus', 'battle', 'death', 'volume'];
@@ -229,19 +228,13 @@ channelField.addEventListener('input', () => { notice = ''; });
 $('toggle-settings').addEventListener('click', toggleSettings);
 $('toggle-link').addEventListener('click', () => showLinkPanel(linkPanel.hidden));
 $('copy').addEventListener('click', () => copyLink());
-// при открытии страницы — краткое «че как» со ссылкой на гайд (12.12, просьба автора); полные правила — кнопкой
+// при открытии страницы — краткое «че как» со ссылкой на гайд (12.12, просьба автора); правил отдельно больше нет — всё в гайде
 // ссылка на гайд — словом в тексте; кнопка копирует полный адрес (поле скрыто, оно нужно только для запасного копирования)
 const guideLink = Object.assign(document.createElement('textarea'), { value: new URL('guide/', location.href.split(/[?#]/)[0]).href });
 guideLink.className = 'offscreen';
 document.body.append(guideLink);
 $('guide-copy').addEventListener('click', () => copyLink(guideLink, $('guide-copy')));
 for (const id of ['welcome-x', 'welcome-close']) $(id).addEventListener('click', () => $('welcome').close());
-$('welcome-rules').addEventListener('click', () => {
-  $('welcome').close();
-  $('rules').showModal();
-});
-for (const id of ['rules-x', 'rules-close']) $(id).addEventListener('click', () => $('rules').close());
-$('open-rules').addEventListener('click', () => $('rules').showModal());
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') showLinkPanel(false);
 });
@@ -251,8 +244,6 @@ document.addEventListener('click', (event) => {
 
 fillForm();
 showLink();
-$('rules-title').textContent = RULES_TITLE;
-renderRules($('rules-body'));
 $('welcome').showModal();
 frame.src = overlayLink(['embed=1', toQuery(settings)].filter(Boolean).join('&'));
 sync();
