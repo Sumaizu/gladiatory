@@ -2,7 +2,7 @@ import { FLAME, TEAMS, maxHp } from './balance.js';
 import { COLUMNS, DUMMIES, FORGE } from './places.js';
 import { drawCrowd, paintArenaArt } from './arena.js';
 import { tierOf } from './gacha.js';
-import { GEM, GEM_CYCLE, GEM_W, GLARE_CYCLE, GLARE_SIZE, HEART_CYCLE, HEART_REDS, HEART_W, RAINBOW, RAINBOW_CYCLE,
+import { GEM, GEM_CYCLE, GEM_W, GLARE_CYCLE, GLARE_SIZE, HEART_CYCLE, HEART_REDS, HEART_W, SAKURA, SAKURA_CYCLE, SAKURA_W, RAINBOW, RAINBOW_CYCLE,
   RAINBOW_W,
   SNOW, SNOW_BEAT, SNOW_CYCLE, STAR_COLORS, starOf } from './stars.js';
 import { LION, P, SPRITE, darker, lionSprite, gladiatorSprite, lookOf, lyingSprite, netHandSprite, netOverSprite, netSprite, sandSprite, shieldLookOf, shieldSprite, sodeSprite, strapSprite, weaponSprite } from './art.js';
@@ -634,7 +634,7 @@ export function drawLabel(ctx, g, scene, highlight, mark = null) {
     ctx.strokeStyle = 'rgba(20,16,30,.85)';
     ctx.strokeText(g.name, cx, top + 1);
   }
-  if (star === 'rainbow' || star === 'gem' || star === 'glare' || star === 'heart' || star === 'snow') {
+  if (star === 'rainbow' || star === 'gem' || star === 'glare' || star === 'heart' || star === 'snow' || star === 'sakura') {
     // подсветка — размытая копия ника под ним, каждая буква светится своим цветом
     ctx.save();
     ctx.filter = 'blur(1.2px)';
@@ -643,7 +643,7 @@ export function drawLabel(ctx, g, scene, highlight, mark = null) {
     ctx.restore();
   }
   ctx.fillText(g.name, cx, top + 1);
-  if (star === 'rainbow' || star === 'glare' || star === 'heart' || star === 'snow') drawGloss(ctx, g.name, cx, top + 1, GLOSS.rainbow);
+  if (star === 'rainbow' || star === 'glare' || star === 'heart' || star === 'snow' || star === 'sakura') drawGloss(ctx, g.name, cx, top + 1, GLOSS.rainbow);
   if (star === 'gem') gemShine(ctx, g.name, cx, top + 1, x0, nameW);
   // красный череп (убил насмерть) — слева от плашки, огонёк (серия без падений) — справа
   if (!g.lion && g.skull > 0) drawSkull(ctx, left - 14, top - 11);
@@ -750,6 +750,12 @@ function starPaint(ctx, star, x, w, y) {
     grad.addColorStop(0, darker(SNOW[0], k));
     grad.addColorStop(0.5, darker(SNOW[1], k));
     grad.addColorStop(1, darker(SNOW[0], k));
+    return grad;
+  }
+  if (star === 'sakura') {
+    const from = x - SAKURA_W + ((now % SAKURA_CYCLE) / SAKURA_CYCLE) * SAKURA_W, bands = Math.ceil(w / SAKURA_W) + 1;
+    const last = SAKURA.length - 1, grad = ctx.createLinearGradient(from, 0, from + SAKURA_W * bands, 0);
+    for (let b = 0; b < bands; b++) SAKURA.forEach((color, i) => grad.addColorStop((b + i / last) / bands, color));
     return grad;
   }
   if (star === 'heart') {

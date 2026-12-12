@@ -119,3 +119,11 @@ td img.weapon { display: block; }
   .commands { grid-template-columns: 1fr; }
   .commands dd { margin-bottom: 6px; }
 }
+
+.rarities { display: flex; flex-wrap: wrap; gap: 6px; }
+.rarity {
+  padding: 3px 10px; border-radius: 8px; font-weight: 800; font-size: 14px; color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 14%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 45%, transparent);
+}
+.guide > p:last-child { text-align: center; color: var(--muted); font-size: 14px; }
+.cards .card p { font-size: 15px; }
