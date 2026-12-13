@@ -2329,8 +2329,8 @@ test('победная музыка скина: один на арене с ог
   q._checkEnd();
   eq(q.events.filter((e) => e.type === 'anthem').map((e) => e.kind), ['samurai']);
   ok(q.endIn >= ANTHEMS.samurai && sa.triumph);
-  // у черепахи и качка — тоже свои
-  for (const [login, kind] of [['nord2673', 'turtle'], ['promiskuitet86', 'jock']]) {
+  // у черепахи, качка и тёмного лорда — тоже свои
+  for (const [login, kind] of [['nord2673', 'turtle'], ['promiskuitet86', 'jock'], ['sulffur_', 'darklord']]) {
     const r = game({ settings: { death: 0 } });
     const [wa, wb] = join(r, login, 'W');
     wa.streak = FLAME.streak - 1;
@@ -2342,7 +2342,7 @@ test('победная музыка скина: один на арене с ог
   }
   // у скинов без победной музыки — ничего
   const m = game();
-  const [s1, s2] = join(m, 'sulffur_', 'Z');
+  const [s1, s2] = join(m, 'seruka', 'Z');
   s1.streak = FLAME.streak;
   m.next();
   s2.fate = 'down';

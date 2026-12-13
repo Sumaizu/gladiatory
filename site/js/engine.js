@@ -18,7 +18,7 @@ export const SKIN_WEAPONS = { jock: ['sword', 'greatsword'], samurai: ['greatswo
 export const sideName = (list) => (list.length > 1 ? list.slice(0, -1).map((g) => g.name).join(', ') + ' и '
   + list[list.length - 1].name : list.length ? list[0].name : '');
 
-export const ANTHEMS = { gachi: 10.3, samurai: 13.7, turtle: 10.4, jock: 8.6 };
+export const ANTHEMS = { gachi: 10.3, samurai: 13.7, turtle: 10.4, jock: 8.6, darklord: 9.3 };
 export const forgeTypes = (login) => SKIN_WEAPONS[OWN_SKINS[login]] || TYPES;
 
 // команды стримера и модераторов — одним словом (12.12, просьба автора); старые «!гладиаторы-…» тоже понимаем
