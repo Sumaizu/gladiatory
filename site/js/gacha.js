@@ -6,7 +6,7 @@ export { SHARPEN };
 // кузня: перековка — новый вид оружия той же редкости
 export const REFORGE = { price: 100 };
 // fails — сколько раз подряд не вышло на этой ступени: каждая неудача +pity к шансу
-export const sharpChance = (level, fails = 0) => Math.min(1, SHARPEN.chance * Math.pow(SHARPEN.fall, level) * SHARPEN.boost
+export const sharpChance = (level, fails = 0) => Math.min(1, SHARPEN.chance * Math.pow(SHARPEN.fall, level)
   + SHARPEN.pity * fails);
 // крутка вдвое быстрее прежней — лудус теперь минута
 export const SPIN_TIME = 1.1;

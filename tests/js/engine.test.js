@@ -2222,8 +2222,9 @@ const until = (g, done, seconds = 60) => {
 const idle = (g) => !g.forgeNow && !g.forging.length && !g.spinNow && !g.spins.length;
 
 test('заточка: «улучшить» за 100 монет у точила, +1 за удачную; шанс падает, +10 — урон втрое', () => {
-  eq([sharpChance(0), sharpChance(1)], [1, 1], 'с полуторным шансом +1 и +2 — наверняка');
-  ok(Math.abs(sharpChance(4) - SHARPEN.chance * SHARPEN.boost * SHARPEN.fall ** 4) < 1e-9, 'вполтора раза выше прежнего');
+  eq(sharpChance(0), 1, '+1 — наверняка');
+  ok(Math.abs(sharpChance(1) - 0.8) < 1e-9, '+2 — 0,8 от прошлой ступени');
+  ok(Math.abs(sharpChance(4) - SHARPEN.chance * SHARPEN.fall ** 4) < 1e-9);
   ok(Math.abs(sharpChance(5) / sharpChance(4) - SHARPEN.fall) < 1e-9, 'шанс падает в геометрической прогрессии');
   ok(sharpChance(9) < 0.2);
   ok(Math.abs(sharpChance(6, 2) - sharpChance(6) - 0.2) < 1e-9, 'две неудачи на ступени — +20% чистыми');
@@ -2242,8 +2243,8 @@ test('заточка: «улучшить» за 100 монет у точила, 
   eq([a.weapon.sharp, a.coins, a.place], [2, 50, 'train']);
 });
 
-test('заточка: неудача — оружие цело, следующая на 10% вернее, но с шансом 20% ломается; дальше +10 не точится', () => {
-  eq(SHARPEN.breaks, 0.2);
+test('заточка: неудача — оружие цело, следующая на 10% вернее, но с шансом 25% ломается; дальше +10 не точится', () => {
+  eq(SHARPEN.breaks, 0.25);
   const g = game();
   const [a] = join(g, 'A');
   a.weapon = Object.assign(weapon('axe'), { sharp: 6 });
