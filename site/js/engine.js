@@ -3,7 +3,7 @@ import { AFK_ROUNDS, paragonFlag, paragonStart, CRIT_KILL, DEATHMATCH, EVENTS, F
   reachOf, shieldUp, twoHanded, typeOf, attackEvery, critOf, critHitOf, crowdBonus, runOf, damageOf, deathChance, dodgeOf, maxHp, xpNeed,
   SHARPEN, SPREAD, WEAPON_TYPES } from './balance.js';
 import { ARENA, ARENA_WALL, DUMMIES, ENTRANCE, PLACES, POST_SPOTS, WARM_SPOTS, arenaEdge, clampToArena, pointIn } from './places.js';
-import { DIVINE, PLAIN, PRICE, QUEUE_CAP, REFORGE, RUSH, SHOW_TIME, SPIN_TIME, cleanItem, forgeSpin, itemName, rankOf, sharpChance,
+import { DIVINE, PLAIN, PRICE, QUEUE_CAP, REFORGE, rushOf, SHOW_TIME, SPIN_TIME, cleanItem, forgeSpin, itemName, rankOf, sharpChance,
   spin, TYPES } from './gacha.js';
 import { OWN_SKINS } from './art.js';
 
@@ -620,7 +620,7 @@ export class Game {
   _stepStation(key, nowKey, dt) {
     const queue = this[key];
     if (!this[nowKey]) {
-      const rush = queue.length > RUSH.queue, time = rush ? RUSH.spin : SPIN_TIME;
+      const rush = rushOf(queue), time = rush ? rush.spin : SPIN_TIME;
       if (!this._gachaOpen(time)) return;
       for (let i = 0; i < queue.length;) {
         if (this._ready(queue[i]) === false) queue.splice(i, 1);
@@ -639,7 +639,7 @@ export class Game {
       const price = priceOf(head);
       g.coins -= price;
       this[nowKey] = { id: ++this.eventId, login: g.login, kind: head.kind || 'gacha', result: this._roll(g, head), t: 0,
-        done: false, paid: price, spin: time, show: rush ? RUSH.show : SHOW_TIME };
+        done: false, paid: price, spin: time, show: rush ? rush.show : SHOW_TIME };
       this._emit('spin', { login: g.login, spinId: this[nowKey].id, kind: this[nowKey].kind });
       this._keep(g);
     }

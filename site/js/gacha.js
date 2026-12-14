@@ -11,7 +11,14 @@ export const sharpChance = (level, fails = 0) => Math.min(1, SHARPEN.chance * Ma
 // крутка вдвое быстрее прежней — лудус теперь минута
 export const SPIN_TIME = 1.1;
 export const SHOW_TIME = 1.5;
-export const RUSH = { queue: 6, spin: 0.5, show: 0.7 };
+// очередь длиннее queue круток — крутит быстрее (spin, show); ждут people разных гладиаторов и больше — ещё быстрее
+// (crowd; 15.12, автор: «ускорение гачи, когда в очереди 10+ человек»)
+export const RUSH = { queue: 6, spin: 0.5, show: 0.7, people: 10, crowd: { spin: 0.3, show: 0.4 } };
+// сколько крутить и показывать при такой очереди
+export function rushOf(queue) {
+  if (new Set(queue.map((s) => s.login)).size >= RUSH.people) return RUSH.crowd;
+  return queue.length > RUSH.queue ? RUSH : null;
+}
 export const QUEUE_CAP = 10;
 export const SPREAD = 0.15;
 

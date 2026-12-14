@@ -7,7 +7,7 @@ import { starOf } from '../../site/js/stars.js';
 import { AFK_ROUNDS, END_DELAY, Game, MIN_FIGHTERS, RESULTS_TIME, ANTHEMS, Roster, SKIN_WEAPONS, newGladiator, plural, readableColor } from '../../site/js/engine.js';
 import { ARENA, PLACES, POST_SPOTS, WARM_SPOTS, inArena } from '../../site/js/places.js';
 import { DIVINE, OUTCOMES, PRICE, RARITIES, REFORGE, SHARPEN, TYPES, cleanItem, forgeSpin, rarityOf, sharpChance, SHOW_TIME, SPIN_TIME,
-  spin, itemText, makeItem } from '../../site/js/gacha.js';
+  spin, itemText, makeItem, RUSH, rushOf } from '../../site/js/gacha.js';
 
 const SETTINGS = clean({ ludus: 60, battle: 90, death: 0 });
 
@@ -474,6 +474,25 @@ test('гача: монеты снимаются в момент прокрутк
   eq(a.place, 'train', 'вернулся на тренировку');
   ok(SHOW_TIME > 0);
 });
+test('гача: очередь длиннее ' + RUSH.queue + ' круток — быстрее, ' + RUSH.people + ' человек и больше — ещё быстрее', () => {
+  const q = (people, each) => Array.from({ length: people * each }, (_, i) => ({ login: 'p' + (i % people), kind: 'gacha' }));
+  eq(rushOf(q(2, 2)), null, 'короткая очередь — обычно');
+  eq(rushOf(q(2, 5)), RUSH, 'длинная очередь от немногих — быстрее');
+  eq(rushOf(q(RUSH.people, 1)), RUSH.crowd, 'много людей — ещё быстрее');
+  ok(RUSH.crowd.spin < RUSH.spin && RUSH.crowd.show < RUSH.show && RUSH.spin < SPIN_TIME && RUSH.show < SHOW_TIME);
+  // в игре: десять гладиаторов встали в очередь — крутка идёт по быстрому
+  const g = game({ settings: { ludus: 900 } });
+  const all = join(g, ...Array.from({ length: RUSH.people + 1 }, (_, i) => 'G' + i));
+  for (const a of all) {
+    a.coins = 100;
+    a.weapon = weapon('sword');
+    g.feed(a.name, 'гача', { login: a.login });
+  }
+  for (let i = 0; i < 20 * 20 && !g.spinNow; i++) g.step(0.05);
+  ok(g.spinNow, 'крутится');
+  eq([g.spinNow.spin, g.spinNow.show], [RUSH.crowd.spin, RUSH.crowd.show]);
+});
+
 test('гача: без денег нельзя, «гача все» — на сколько хватает, но не больше 10', () => {
   const g = game();
   const [a, b] = join(g, 'A', 'B');
