@@ -1,7 +1,7 @@
 // особые ники стримеров — как в Чатобороне: переливаются или горят своим цветом
 export const STARS = new Map([['sumaizu', 'rainbow'], ['sukoshissrb', 'white'], ['fra3a', 'thyme'],
   ['welovegames', 'heart'], ['higashi_vo', 'snow'], ['renozis', 'glare'],
-  ['sulffur_', 'gem'], ['seruka', 'sakura']]);
+  ['sulffur_', 'gem'], ['seruka', 'sakura'], ['noika__', 'lime']]);
 export const STAR_COLORS = { white: '#ffffff', thyme: '#5edc1f', snow: '#2fa8ff', glare: '#ff2b2b' };
 export const RAINBOW = ['#ff2b2b', '#ff8a00', '#ffe100', '#1ee35a', '#00b2ff', '#7b3cff', '#ff2bd2', '#ff2b2b'];
 // одна полоса радуги и время её прохода — как в CSS-анимации
@@ -19,6 +19,9 @@ export const HEART_CYCLE = 8000;
 export const SAKURA = ['#ff4fae', '#ff9ad5', '#ff2d96', '#ffc2e6', '#e61e86', '#ff4fae'];
 export const SAKURA_W = 200;
 export const SAKURA_CYCLE = 4000;
+// ник noika__: зелёный, раз за цикл слева направо пробегает светлая волна — как в CSS
+export const LIME = ['#18d846', '#b8ff7a', '#f4ffe0'];
+export const LIME_CYCLE = 3000;
 // блик Renozis: размер раскалённой середины (доля ширины ника) по долям цикла — как в CSS
 export const GLARE_CYCLE = 3000;
 export const GLARE_SIZE = [[0, 0.7], [0.09, 0.25], [0.13, 1.2], [0.31, 0.55], [0.35, 1], [0.52, 0.3], [0.56, 0.95],

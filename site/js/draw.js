@@ -2,7 +2,7 @@ import { FLAME, TEAMS, maxHp } from './balance.js';
 import { COLUMNS, DUMMIES, FORGE } from './places.js';
 import { drawCrowd, paintArenaArt } from './arena.js';
 import { tierOf } from './gacha.js';
-import { GEM, GEM_CYCLE, GEM_W, GLARE_CYCLE, GLARE_SIZE, HEART_CYCLE, HEART_REDS, HEART_W, SAKURA, SAKURA_CYCLE, SAKURA_W, RAINBOW, RAINBOW_CYCLE,
+import { GEM, GEM_CYCLE, GEM_W, GLARE_CYCLE, GLARE_SIZE, HEART_CYCLE, HEART_REDS, HEART_W, SAKURA, SAKURA_CYCLE, SAKURA_W, LIME, LIME_CYCLE, RAINBOW, RAINBOW_CYCLE,
   RAINBOW_W,
   SNOW, SNOW_BEAT, SNOW_CYCLE, STAR_COLORS, starOf } from './stars.js';
 import { LION, P, SPRITE, darker, lionSprite, gladiatorSprite, lookOf, lyingSprite, netHandSprite, netOverSprite, netSprite, sandSprite, shieldLookOf, shieldSprite, sodeSprite, strapSprite, weaponSprite } from './art.js';
@@ -990,7 +990,7 @@ export function drawLabel(ctx, g, scene, highlight, mark = null) {
     ctx.strokeText(g.name, cx, top + 1);
   }
   if (star === 'rainbow' || star === 'gem' || star === 'glare' || star === 'heart' || star === 'snow'
-    || star === 'sakura') {
+    || star === 'sakura' || star === 'lime') {
     // подсветка — размытая копия ника под ним, каждая буква светится своим цветом
     ctx.save();
     ctx.filter = 'blur(1.2px)';
@@ -999,7 +999,8 @@ export function drawLabel(ctx, g, scene, highlight, mark = null) {
     ctx.restore();
   }
   ctx.fillText(g.name, cx, top + 1);
-  if (star === 'rainbow' || star === 'glare' || star === 'heart' || star === 'snow' || star === 'sakura') {
+  if (star === 'rainbow' || star === 'glare' || star === 'heart' || star === 'snow' || star === 'sakura'
+    || star === 'lime') {
     drawGloss(ctx, g.name, cx, top + 1, GLOSS.rainbow);
   }
   if (star === 'gem') gemShine(ctx, g.name, cx, top + 1, x0, nameW);
@@ -1114,6 +1115,12 @@ function starPaint(ctx, star, x, w, y) {
     const from = x - SAKURA_W + ((now % SAKURA_CYCLE) / SAKURA_CYCLE) * SAKURA_W, bands = Math.ceil(w / SAKURA_W) + 1;
     const last = SAKURA.length - 1, grad = ctx.createLinearGradient(from, 0, from + SAKURA_W * bands, 0);
     for (let b = 0; b < bands; b++) SAKURA.forEach((color, i) => grad.addColorStop((b + i / last) / bands, color));
+    return grad;
+  }
+  if (star === 'lime') {
+    const p = Math.min(1, (now % LIME_CYCLE) / LIME_CYCLE / 0.7), at = x - w / 2 + p * p * (3 - 2 * p) * 2 * w;
+    const grad = ctx.createLinearGradient(at - 0.36 * w, 0, at + 0.36 * w, 0);
+    [[0, 0], [0.375, 1], [0.5, 2], [0.625, 1], [1, 0]].forEach(([stop, i]) => grad.addColorStop(stop, LIME[i]));
     return grad;
   }
   if (star === 'heart') {

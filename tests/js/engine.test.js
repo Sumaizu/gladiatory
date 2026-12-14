@@ -1256,6 +1256,7 @@ test('ники стримеров узнаются по логину без уч
   eq(starOf('Renozis'), 'glare');
   eq(starOf('Sulffur_'), 'gem');
   eq(starOf('Seruka'), 'sakura');
+  eq(starOf('NOIKA__'), 'lime');
   eq(starOf('brutus'), null);
   eq(starOf(undefined), null);
 });
