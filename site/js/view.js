@@ -3,7 +3,7 @@ import { PLAIN, PRICE, RARITIES, REFORGE, SHARPEN, itemName, itemText, outcomeOf
 import { COLUMNS, FIELD_H, FIELD_W, DUMMIES, LUDUS_TOP, PLACES } from './places.js';
 import { FONT, drawCrowd, drawDummy, drawGladiator, drawGround, drawThrown, drawLabel, drawLudusLife, drawSigns, paintArena, paintLudus } from './draw.js';
 import { forgeTypes, plural, sideName } from './engine.js';
-import { ambience, play, setSound } from './sound.js';
+import { play, setSound } from './sound.js';
 import { OWN_SKINS, P, Pix } from './art.js';
 import { GEM_CYCLE, GLARE_CYCLE, HEART_CYCLE, RAINBOW_CYCLE, SAKURA_CYCLE, SNOW_CYCLE, starOf } from './stars.js';
 
@@ -398,10 +398,9 @@ export class View {
     }
   }
 
-  // фон: гул трибун на арене, тихий лудус; последние секунды лудуса — отсчёт
+  // последние секунды лудуса — отсчёт (фонового гула трибун нет: 14.12, автор — шуршал песком, слишком шумно)
   _noise(game, scene, demo) {
     const live = !demo && game.state !== 'stopped' && !game.paused;
-    ambience(live ? scene : null, live ? this.roar : 0);
     const left = Math.ceil(game.timer);
     if (live && game.state === 'ludus' && left <= 5 && left > 0 && left !== this.tick) play(left === 1 ? 'tickLast' : 'tick');
     this.tick = left;

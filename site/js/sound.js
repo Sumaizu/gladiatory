@@ -325,29 +325,3 @@ export function playAll(level) {
     if (i === names.length - 1) setSound(was[0], was[1] * 100);
   }, i * 400));
 }
-
-// фоновый шум: гул трибун на арене (громче, когда ревут), почти тишина в лудусе
-let bed = null;
-
-export function ambience(scene, roar = 0) {
-  if (!scene || !enabled || volume <= 0) {
-    if (bed) bed.amp.gain.setTargetAtTime(0, audio.currentTime, 0.4);
-    return;
-  }
-  const ac = context();
-  if (!ac) return;
-  if (!bed) {
-    const src = ac.createBufferSource(), filter = ac.createBiquadFilter(), amp = ac.createGain();
-    src.buffer = noiseBuffer;
-    src.loop = true;
-    filter.type = 'bandpass';
-    filter.Q.value = 0.6;
-    amp.gain.value = 0;
-    src.connect(filter).connect(amp).connect(master);
-    src.start();
-    bed = { filter, amp };
-  }
-  const arena = scene === 'arena';
-  bed.filter.frequency.setTargetAtTime(arena ? 650 + roar * 500 : 300, ac.currentTime, 0.3);
-  bed.amp.gain.setTargetAtTime(arena ? 0.07 + roar * 0.16 : 0.015, ac.currentTime, 0.3);
-}

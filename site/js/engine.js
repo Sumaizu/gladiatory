@@ -2160,8 +2160,8 @@ export class Game {
       let xp = 0, coins = 0;
       if (duel) {
         // дуэль: обоим много опыта, победителю — монеты за ставки против него; в бою насмерть победителю ещё и
-        // большая награда за уровень поверженного
-        xp = DUEL.xp;
+        // большая награда за уровень поверженного, а проигравшему ничего — он всё равно гибнет (14.12, автор)
+        xp = duel.death && !winners.includes(g) ? 0 : DUEL.xp;
         if (winners.includes(g)) {
           coins = DUEL.perBet * this.betsOn(duel.left.includes(g) ? 2 : 1);
           g.wins++;

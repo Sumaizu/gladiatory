@@ -2691,6 +2691,8 @@ test('бой насмерть по вызову: «вызов @ник», «да�
   const ra = g.results.rows.find((r) => r.login === 'a');
   ok(ra.xp >= DEATHMATCH.base.xp + DEATHMATCH.perLevel.xp * 5 && ra.coins >= DEATHMATCH.base.coins + DEATHMATCH.perLevel.coins * 5,
     JSON.stringify(ra));
+  const rb = g.results.rows.find((r) => r.login === 'b');
+  eq([rb.xp, rb.coins], [0, 0], 'проигравшему ни опыта, ни монет — он всё равно гибнет');
   eq(g.results.mode, 'deathmatch');
   // отказ и молчание
   const h = game();
