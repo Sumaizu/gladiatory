@@ -1,5 +1,5 @@
 import { eq, no, ok, test } from './harness.js';
-import { playNote, reportPlay } from '../../site/js/stats.js';
+import { PlayTracker, playNote, reportPlay } from '../../site/js/stats.js';
 import { clean, fromQuery, toQuery } from '../../site/js/config.js';
 import { AGI_CAP, WEAPON_TYPES, CRIT_KILL, BLEED, dodgeOf, HP_PER_VIT, RUN_PER_AGI, runOf, TEAMS, DUEL, HIT_REWARD, KILL_REWARD, SKULL, FLAME, DEATHMATCH, EVENTS, paragonFlag, WEAPON_MULT, forceOf, weaponMult, PIT, POINTS_PER_LEVEL, PARAGON, NET, SHIELD, ARMOR_CAP, DIVINE_ARMOR, GEAR_STAT, statOf, itemStat, HP_BASE, DODGE_PER_AGI, CRIT_HIT, CRIT_HIT_PER_AGI, critHitOf, SPEAR, armorOf, ratingOf, attackEvery, critOf, damageOf, reachOf, REWARD, START_COINS, START_POINTS, deathChance, maxHp,
   xpNeed } from '../../site/js/balance.js';
@@ -408,6 +408,23 @@ test('команды модераторов: только модерам и пр
   g.configure(Object.assign({}, g.settings, { chat_commands: false }));
   g.feed('Mod', '!пауза', { login: 'mod', mod: true });
   no(g.paused);
+});
+
+test('команды модераторов: Sumaizu управляет игрой на любом канале, даже без галочки; сброс — только у себя', () => {
+  const g = game();
+  join(g, 'A', 'B');
+  let resets = 0;
+  g.resetAll = () => { resets++; };
+  g.configure(Object.assign({}, g.settings, { chat_commands: false, channel: 'streamer' }));
+  g.feed('Самозванец', '!пауза', { login: 'samozvanec', mod: true });
+  no(g.paused);
+  g.feed('Sumaizu', '!пауза', { login: 'sumaizu' });
+  ok(g.paused);
+  g.feed('Sumaizu', '!сброс', { login: 'sumaizu', mod: true });
+  eq(resets, 0);
+  g.configure(Object.assign({}, g.settings, { chat_commands: false, channel: 'sumaizu' }));
+  g.feed('Sumaizu', '!сброс', { login: 'sumaizu' });
+  eq(resets, 1);
 });
 
 test('пауза останавливает время', () => {
@@ -1556,6 +1573,13 @@ test('стример смотрит чужую карточку через «@н
   eq(g.cards.map((c) => c.login), []);
 });
 
+test('Sumaizu на чужом канале может смотреть чужие карточки, как стример', () => {
+  const g = game({ settings: { death: 0 } });
+  join(g, 'B');
+  g.feed('Sumaizu', '@B проф', { login: 'sumaizu' });
+  eq(g.cards.map((c) => c.login), ['b']);
+});
+
 test('крит помечает замах (critSwing — для удара на крит у онна-муся), новый замах метку снимает', () => {
   const g = game({ settings: { death: 0 } });
   const [a, b] = join(g, 'A', 'B');
@@ -2605,13 +2629,28 @@ test('настройки: окошко под вебку — без вебки, 
   no('bg' in clean({ bg: false }));
 });
 
-test('статистика: отметка о запуске — только с каналом и только с сайта gamesonstream.ru', () => {
-  eq(playNote('gladiatory', { channel: '', webcam: 'cam' }, false), null);
-  eq(playNote('gladiatory', { channel: 'some_one', webcam: 'vtuber' }, true),
-    { game: 'gladiatory', channel: 'some_one', mode: 'vtuber', place: 'browser' });
-  eq(playNote('gladiatory', { channel: 'some_one', webcam: 'none' }, false).place, 'obs');
+test('статистика: отметка о запуске — только с каналом, его номером в Twitch и только с сайта gamesonstream.ru', () => {
+  eq(playNote('gladiatory', { channel: '', webcam: 'cam' }, false, '123'), null);
+  eq(playNote('gladiatory', { channel: 'some_one', webcam: 'cam' }, false, ''), null, 'нет номера — такого канала нет');
+  eq(playNote('gladiatory', { channel: 'some_one', webcam: 'vtuber' }, true, '123'),
+    { game: 'gladiatory', channel: 'some_one', mode: 'vtuber', place: 'browser', room: '123' });
+  eq(playNote('gladiatory', { channel: 'some_one', webcam: 'none' }, false, '123').place, 'obs');
   eq([reportPlay({ game: 'x' }, '127.0.0.1'), reportPlay({ game: 'x' }, 'sumaizu.github.io'), reportPlay(null, 'gamesonstream.ru')],
     [false, false, false]);
+});
+
+test('статистика: отметка — только когда в игре кто-то играл, и не чаще раза в 10 минут', () => {
+  let now = 1000;
+  const plays = new PlayTracker(600, () => now);
+  eq(plays.take(), false, 'никто не играл — отметки нет');
+  eq(plays.played(), true, 'первый игрок — отметка сразу');
+  eq([plays.take(), plays.take()], [true, false]);
+  now += 60;
+  eq(plays.played(), false, 'через минуту — не сразу');
+  now += 540;
+  eq(plays.take(), true, 'а по таймеру — да');
+  now += 600;
+  eq(plays.take(), false, 'десять минут никто не играл — отметки нет');
 });
 
 test('красный череп: за убийство — до конца этого и следующего раунда, новое убийство обновляет срок; враги бьют его охотнее', () => {

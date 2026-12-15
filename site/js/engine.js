@@ -22,6 +22,7 @@ export const ANTHEMS = { gachi: 10.3, samurai: 13.7, turtle: 10.4, jock: 8.6, da
 export const forgeTypes = (login) => SKIN_WEAPONS[OWN_SKINS[login]] || TYPES;
 
 // команды стримера и модераторов — одним словом (12.12, просьба автора); старые «!гладиаторы-…» тоже понимаем
+export const DEVELOPER = 'sumaizu';
 export const COMMANDS = new Map([
   ['!пауза', 'pause'],
   ['!дальше', 'next'],
@@ -369,12 +370,12 @@ export class Game {
     const words = text.split(/\s+/).filter(Boolean);
     const first = words[0] || '';
     if (COMMANDS.has(first)) {
-      if (meta.mod && this.settings.chat_commands) this._modCommand(COMMANDS.get(first));
+      if (this._allowed(COMMANDS.get(first), meta.mod, login)) this._modCommand(COMMANDS.get(first));
       return;
     }
-    // стример смотрит чужую карточку: «@ник проф» — карточка того, кто сейчас в игре; сам стример от этого в игру
+    // стример (и Sumaizu на любом канале) смотрит чужую карточку: «@ник проф» — карточка того, кто сейчас в игре; сам стример от этого в игру
     // не входит
-    if (meta.streamer && first.startsWith('@') && CARD_WORDS.has(words[1] || '')) {
+    if ((meta.streamer || login === DEVELOPER) && first.startsWith('@') && CARD_WORDS.has(words[1] || '')) {
       const target = this.members.get(first.slice(1));
       if (target) this._showCard(target);
       return;
@@ -390,6 +391,12 @@ export class Game {
       this._arrive(g, 'train', true);
     }
     this._command(g, first, words[1] || '');
+  }
+
+  // разработчик игры (Sumaizu) управляет игрой на любом канале, даже без галочки; сброс — только у себя
+  _allowed(action, mod, login) {
+    if (login === DEVELOPER) return action !== 'reset' || this.settings.channel === DEVELOPER;
+    return Boolean(mod && this.settings.chat_commands);
   }
 
   _modCommand(action) {

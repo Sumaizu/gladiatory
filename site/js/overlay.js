@@ -3,7 +3,7 @@ import { clean, fromQuery } from './config.js';
 import { demoGame } from './demo.js';
 import { Game, Roster } from './engine.js';
 import { playAll, unlock } from './sound.js';
-import { playNote, reportPlay } from './stats.js';
+import { PlayTracker, playNote, reportPlay } from './stats.js';
 import { View } from './view.js';
 
 const STATS_EVERY_SECONDS = 600;
@@ -38,7 +38,10 @@ function run(view) {
   const game = new Game(settings, rosterFor(settings.channel));
   const chat = new TwitchChat({
     channel: settings.channel,
-    onMessage: (name, text, mod, details) => game.feed(name, text, Object.assign({ mod }, details)),
+    onMessage: (name, text, mod, details) => {
+      game.feed(name, text, Object.assign({ mod }, details));
+      if (game.members.has(details.login) && plays.played()) notePlay();
+    },
   });
   view.use(settings);
   if (!live) demo = demoGame(settings);
@@ -69,8 +72,11 @@ function run(view) {
     if (game.setPaused(true)) pausedByHiding = true;
   };
 
+  const plays = new PlayTracker(STATS_EVERY_SECONDS);
   const notePlay = () => {
-    if (live && game.state !== 'stopped' && !pausedByHiding) reportPlay(playNote('gladiatory', settings, EMBEDDED));
+    if (live && game.state !== 'stopped' && !pausedByHiding && plays.take()) {
+      reportPlay(playNote('gladiatory', settings, EMBEDDED, chat.status.roomId));
+    }
   };
   setInterval(notePlay, STATS_EVERY_SECONDS * 1000);
 
