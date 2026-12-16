@@ -4,6 +4,7 @@ export const DEFAULTS = {
   battle: 90,
   death: 10,
   chat_commands: true,
+  chat_bot: true,
   sound: true,
   volume: 70,
   webcam: 'cam',
@@ -45,6 +46,7 @@ export function clean(raw) {
   s.battle = int(raw.battle, d.battle, 20, 600);
   s.death = int(raw.death, d.death, 0, 100);
   s.chat_commands = flag(raw.chat_commands, d.chat_commands);
+  s.chat_bot = flag(raw.chat_bot, d.chat_bot);
   s.sound = flag(raw.sound, d.sound);
   s.volume = int(raw.volume, d.volume, 0, 100);
   s.webcam = camera(raw.webcam, d.webcam);

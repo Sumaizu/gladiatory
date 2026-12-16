@@ -2,7 +2,7 @@ import { clean, fromQuery, toQuery } from './config.js';
 
 const STORAGE_KEY = 'gladiatory.settings';
 const NUMBERS = ['ludus', 'battle', 'death', 'volume'];
-const FLAGS = ['chat_commands', 'sound'];
+const FLAGS = ['chat_commands', 'chat_bot', 'sound'];
 const CONFIRMED = { reset: 'Сброс' };
 const SYNC_MS = 500;
 const CONFIRM_MS = 4000;

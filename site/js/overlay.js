@@ -3,7 +3,7 @@ import { clean, fromQuery } from './config.js';
 import { demoGame } from './demo.js';
 import { Game, Roster } from './engine.js';
 import { playAll, unlock } from './sound.js';
-import { PlayTracker, playNote, reportPlay } from './stats.js';
+import { PlayTracker, chatEvent, chatNote, playNote, reportChat, reportPlay } from './stats.js';
 import { View } from './view.js';
 
 const STATS_EVERY_SECONDS = 600;
@@ -42,6 +42,9 @@ function run(view) {
       game.feed(name, text, Object.assign({ mod }, details));
       if (game.members.has(details.login) && plays.played()) notePlay();
     },
+  });
+  game.listeners.push((event) => {
+    reportChat(chatNote('gladiatory', settings, chat.status.roomId, chatEvent(event, game)));
   });
   view.use(settings);
   if (!live) demo = demoGame(settings);

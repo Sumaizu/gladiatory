@@ -1,5 +1,5 @@
 import { eq, no, ok, test } from './harness.js';
-import { PlayTracker, playNote, reportPlay } from '../../site/js/stats.js';
+import { PlayTracker, chatEvent, chatNote, playNote, reportChat, reportPlay } from '../../site/js/stats.js';
 import { clean, fromQuery, toQuery } from '../../site/js/config.js';
 import { AGI_CAP, WEAPON_TYPES, CRIT_KILL, BLEED, dodgeOf, HP_PER_VIT, RUN_PER_AGI, runOf, TEAMS, DUEL, HIT_REWARD, KILL_REWARD, SKULL, FLAME, DEATHMATCH, EVENTS, paragonFlag, WEAPON_MULT, forceOf, weaponMult, PIT, POINTS_PER_LEVEL, PARAGON, NET, SHIELD, ARMOR_CAP, DIVINE_ARMOR, GEAR_STAT, statOf, itemStat, HP_BASE, DODGE_PER_AGI, CRIT_HIT, CRIT_HIT_PER_AGI, critHitOf, SPEAR, armorOf, ratingOf, attackEvery, critOf, damageOf, reachOf, REWARD, START_COINS, START_POINTS, deathChance, maxHp,
   xpNeed } from '../../site/js/balance.js';
@@ -2633,7 +2633,8 @@ test('статистика: отметка о запуске — только с
   eq(playNote('gladiatory', { channel: '', webcam: 'cam' }, false, '123'), null);
   eq(playNote('gladiatory', { channel: 'some_one', webcam: 'cam' }, false, ''), null, 'нет номера — такого канала нет');
   eq(playNote('gladiatory', { channel: 'some_one', webcam: 'vtuber' }, true, '123'),
-    { game: 'gladiatory', channel: 'some_one', mode: 'vtuber', place: 'browser', room: '123' });
+    { game: 'gladiatory', channel: 'some_one', mode: 'vtuber', place: 'browser', room: '123', bot: true });
+  eq(playNote('gladiatory', { channel: 'some_one', webcam: 'cam', chat_bot: false }, false, '123').bot, false, 'чат-бот Серука выключен галочкой');
   eq(playNote('gladiatory', { channel: 'some_one', webcam: 'none' }, false, '123').place, 'obs');
   eq([reportPlay({ game: 'x' }, '127.0.0.1'), reportPlay({ game: 'x' }, 'sumaizu.github.io'), reportPlay(null, 'gamesonstream.ru')],
     [false, false, false]);
@@ -2950,4 +2951,32 @@ test('испытание парагона: любым оружием задев�
   const hp = [a2.hp, side.hp];
   g._swing(b, a2, all);
   ok(a2.hp < hp[0] && side.hp < hp[1], 'меч парагона задел и соседа');
+});
+
+test('чат-бот Серука: на чужом канале не вступает, на канале Sumaizu — как все', () => {
+  const g = game({ settings: { channel: 'streamer' } });
+  g.feed('Seruka', 'привет', { login: 'seruka' });
+  eq(g.members.size, 0);
+  const own = game({ settings: { channel: 'sumaizu' } });
+  own.feed('Seruka', 'привет', { login: 'seruka' });
+  eq(own.members.size, 1);
+});
+
+test('чат-бот: оповещения — парагон и гибель на арене (с ником, а не логином); игра зовёт слушателей', () => {
+  const g = game();
+  const heard = [];
+  g.listeners.push((event) => heard.push(event.type));
+  join(g, 'Вася', 'Петя');
+  ok(heard.includes('join'));
+  const login = Array.from(g.members.keys())[0], name = g.members.get(login).name, other = Array.from(g.members.keys())[1];
+  const said = chatEvent({ type: 'paragon', login, paragon: 1 }, g);
+  eq(said, { kind: 'парагон', data: { nick: name, level: 1 } });
+  eq(chatEvent({ type: 'down', login, fate: 'dead', by: other }, g).data, { nick: name, by: g.members.get(other).name });
+  eq(chatEvent({ type: 'down', login, fate: 'dead', lion: true }, g).data.by, 'лев');
+  eq(chatEvent({ type: 'down', login, fate: 'down', by: other }, g), null);
+  eq(chatNote('gladiatory', { channel: 'some_one', chat_bot: false }, '123', said), null, 'галочка «Чат-бот Серука» снята');
+  eq(chatNote('gladiatory', { channel: 'some_one' }, '', said), null, 'нет номера канала');
+  eq(chatNote('gladiatory', { channel: 'some_one' }, '123', null), null);
+  eq(chatNote('gladiatory', { channel: 'some_one', chat_bot: true }, '123', said), Object.assign({ game: 'gladiatory', channel: 'some_one', room: '123' }, said));
+  eq(reportChat({ game: 'x' }, '127.0.0.1'), false);
 });

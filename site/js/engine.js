@@ -23,6 +23,7 @@ export const forgeTypes = (login) => SKIN_WEAPONS[OWN_SKINS[login]] || TYPES;
 
 // команды стримера и модераторов — одним словом (12.12, просьба автора); старые «!гладиаторы-…» тоже понимаем
 export const DEVELOPER = 'sumaizu';
+export const HELPER = 'seruka';
 export const COMMANDS = new Map([
   ['!пауза', 'pause'],
   ['!дальше', 'next'],
@@ -239,6 +240,7 @@ export class Game {
     this.results = null;
     this.notice = '';
     this.events = [];
+    this.listeners = [];
     this.eventId = 0;
     this.lines = [];
     this.lineId = 0;
@@ -365,7 +367,7 @@ export class Game {
     if (this.state === 'stopped') return;
     name = String(name || '').replace(INVISIBLE, '').trim();
     const login = String(meta.login || name).toLowerCase();
-    if (!login || IGNORED.has(login)) return;
+    if (!login || this._ignored(login)) return;
     text = String(text || '').replace(INVISIBLE, '').trim().toLowerCase().replace(/ё/g, 'е');
     const words = text.split(/\s+/).filter(Boolean);
     const first = words[0] || '';
@@ -394,6 +396,10 @@ export class Game {
   }
 
   // разработчик игры (Sumaizu) управляет игрой на любом канале, даже без галочки; сброс — только у себя
+  _ignored(login) {
+    return IGNORED.has(login) || (login === HELPER && Boolean(this.settings.channel) && this.settings.channel !== DEVELOPER);
+  }
+
   _allowed(action, mod, login) {
     if (login === DEVELOPER) return action !== 'reset' || this.settings.channel === DEVELOPER;
     return Boolean(mod && this.settings.chat_commands);
@@ -2399,8 +2405,10 @@ export class Game {
   }
 
   _emit(type, data = {}) {
-    this.events.push(Object.assign({ id: ++this.eventId, type, at: this.clock }, data));
+    const event = Object.assign({ id: ++this.eventId, type, at: this.clock }, data);
+    this.events.push(event);
     if (this.events.length > EVENTS_MAX) this.events.splice(0, this.events.length - EVENTS_MAX);
+    for (const listen of this.listeners) listen(event);
   }
 
   _line(text, kind) {
