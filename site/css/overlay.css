@@ -420,6 +420,13 @@ body {
   animation: lime 3s ease-in-out var(--phase, 0s) infinite;
 }
 @keyframes lime { 0% { background-position: 0 0, 100% 0; } 70%, 100% { background-position: 0 0, 0 0; } }
+#stage .star.mandarin {
+  background:
+    linear-gradient(rgba(255, 255, 255, .35), rgba(255, 255, 255, .12) 54%, rgba(0, 0, 0, .05) 56%, rgba(0, 0, 0, .3)),
+    linear-gradient(#ff8800, #ff8800);
+  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent;
+  filter: url(#glow);
+}
 /* higashi_vo: насыщенный ледяной голубой (не сливается с белым), мягкий глянец, подсветка в цвет букв и сердцебиение —
    двойная вспышка яркости «тук-тук» и пауза; размер ника не меняется */
 @property --beat { syntax: '<number>'; inherits: false; initial-value: 1; }

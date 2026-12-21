@@ -990,7 +990,7 @@ export function drawLabel(ctx, g, scene, highlight, mark = null) {
     ctx.strokeText(g.name, cx, top + 1);
   }
   if (star === 'rainbow' || star === 'gem' || star === 'glare' || star === 'heart' || star === 'snow'
-    || star === 'sakura' || star === 'lime') {
+    || star === 'sakura' || star === 'lime' || star === 'mandarin') {
     // подсветка — размытая копия ника под ним, каждая буква светится своим цветом
     ctx.save();
     ctx.filter = 'blur(1.2px)';
@@ -1000,7 +1000,7 @@ export function drawLabel(ctx, g, scene, highlight, mark = null) {
   }
   ctx.fillText(g.name, cx, top + 1);
   if (star === 'rainbow' || star === 'glare' || star === 'heart' || star === 'snow' || star === 'sakura'
-    || star === 'lime') {
+    || star === 'lime' || star === 'mandarin') {
     drawGloss(ctx, g.name, cx, top + 1, GLOSS.rainbow);
   }
   if (star === 'gem') gemShine(ctx, g.name, cx, top + 1, x0, nameW);

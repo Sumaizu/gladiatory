@@ -1,8 +1,8 @@
 // особые ники стримеров — как в Чатобороне: переливаются или горят своим цветом
 export const STARS = new Map([['sumaizu', 'rainbow'], ['sukoshissrb', 'white'], ['fra3a', 'thyme'],
   ['welovegames', 'heart'], ['higashi_vo', 'snow'], ['renozis', 'glare'],
-  ['sulffur_', 'gem'], ['seruka', 'sakura'], ['noika__', 'lime']]);
-export const STAR_COLORS = { white: '#ffffff', thyme: '#5edc1f', snow: '#2fa8ff', glare: '#ff2b2b' };
+  ['sulffur_', 'gem'], ['seruka', 'sakura'], ['noika__', 'lime'], ['mandarinko', 'mandarin']]);
+export const STAR_COLORS = { white: '#ffffff', thyme: '#5edc1f', snow: '#2fa8ff', glare: '#ff2b2b', mandarin: '#ff8800' };
 export const RAINBOW = ['#ff2b2b', '#ff8a00', '#ffe100', '#1ee35a', '#00b2ff', '#7b3cff', '#ff2bd2', '#ff2b2b'];
 // одна полоса радуги и время её прохода — как в CSS-анимации
 export const RAINBOW_W = 120;
