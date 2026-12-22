@@ -1,4 +1,4 @@
-import { AFK_ROUNDS, paragonFlag, paragonStart, CRIT_KILL, DEATHMATCH, EVENTS, FLAME, SKULL, TEAMS, BLEED, HIT_REWARD, KILL_REWARD, PARAGON, pitStrength, powerOf, ratingOf, BEATEN_HP, LEVEL_MAX, MOVE_SPEED, POINTS_PER_LEVEL, REACH, BODY, REWARD, START_COINS,
+import { AFK_ROUNDS, paragonBoost, paragonFlag, paragonStart, CRIT_KILL, DEATHMATCH, EVENTS, FLAME, SKULL, TEAMS, BLEED, HIT_REWARD, KILL_REWARD, PARAGON, pitStrength, powerOf, ratingOf, BEATEN_HP, LEVEL_MAX, MOVE_SPEED, POINTS_PER_LEVEL, REACH, BODY, REWARD, START_COINS,
   START_POINTS, STATS, TRAIN_XP, SLOT_IDS, PIT, DUEL, emptyGear, GROUND, NET, SHIELD, SPEAR, armorOf, netUp, offhandFree,
   reachOf, shieldUp, twoHanded, typeOf, attackEvery, critOf, critHitOf, crowdBonus, runOf, damageOf, deathChance, dodgeOf, maxHp, xpNeed,
   SHARPEN, SPREAD, WEAPON_TYPES } from './balance.js';
@@ -1046,9 +1046,9 @@ export class Game {
     this.boss = this.mode === 'paragon' ? boss : null;
     this.early = Boolean(this.boss) && !this._paragonDue(this.boss);
     if (this.boss) {
-      // испытание: здоровье и урон вдвое (текущее здоровье растёт в той же пропорции)
+      // испытание: здоровье и урон больше под силу толпы (текущее здоровье растёт в той же пропорции)
       const was = maxHp(this.boss);
-      this.boss.might = PARAGON.boost;
+      this.boss.might = paragonBoost(this.boss, ready.filter((g) => g !== this.boss));
       this.boss.hp *= maxHp(this.boss) / was;
     }
     this.duel = null;

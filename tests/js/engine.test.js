@@ -1,7 +1,7 @@
 import { eq, no, ok, test } from './harness.js';
 import { PlayTracker, chatEvent, chatNote, playNote, reportChat, reportPlay } from '../../site/js/stats.js';
 import { clean, fromQuery, toQuery } from '../../site/js/config.js';
-import { AGI_CAP, WEAPON_TYPES, CRIT_KILL, BLEED, dodgeOf, HP_PER_VIT, RUN_PER_AGI, runOf, TEAMS, DUEL, HIT_REWARD, KILL_REWARD, SKULL, FLAME, DEATHMATCH, EVENTS, paragonFlag, WEAPON_MULT, forceOf, weaponMult, PIT, POINTS_PER_LEVEL, PARAGON, NET, SHIELD, ARMOR_CAP, DIVINE_ARMOR, GEAR_STAT, statOf, itemStat, HP_BASE, DODGE_PER_AGI, CRIT_HIT, CRIT_HIT_PER_AGI, critHitOf, SPEAR, armorOf, ratingOf, attackEvery, critOf, damageOf, reachOf, REWARD, START_COINS, START_POINTS, deathChance, maxHp,
+import { AGI_CAP, WEAPON_TYPES, CRIT_KILL, BLEED, dodgeOf, HP_PER_VIT, RUN_PER_AGI, runOf, TEAMS, DUEL, HIT_REWARD, KILL_REWARD, SKULL, FLAME, DEATHMATCH, EVENTS, paragonBoost, paragonFlag, WEAPON_MULT, forceOf, weaponMult, PIT, POINTS_PER_LEVEL, PARAGON, NET, SHIELD, ARMOR_CAP, DIVINE_ARMOR, GEAR_STAT, statOf, itemStat, HP_BASE, DODGE_PER_AGI, CRIT_HIT, CRIT_HIT_PER_AGI, critHitOf, SPEAR, armorOf, ratingOf, attackEvery, critOf, damageOf, reachOf, REWARD, START_COINS, START_POINTS, deathChance, maxHp,
   xpNeed } from '../../site/js/balance.js';
 import { starOf } from '../../site/js/stars.js';
 import { AFK_ROUNDS, END_DELAY, Game, MIN_FIGHTERS, RESULTS_TIME, ANTHEMS, Roster, SKIN_WEAPONS, newGladiator, plural, readableColor } from '../../site/js/engine.js';
@@ -1838,9 +1838,34 @@ test('режимы: стенка на стенку выпадает так же 
   ok(counts.teams > 1200, JSON.stringify(counts));
 });
 
-test('испытание парагона: сети его не берут, здоровье и урон вдвое', () => {
+test('множитель парагона: растёт с силой и числом соперников, раненые считаются слабее, не меньше ×1 и не больше предела', () => {
+  const crowd = (n, level, str) => Array.from({ length: n }, () => {
+    const g = Object.assign(newGladiator('x', 'X', '#fff', 0), { level, str, vit: str, weapon: weapon('sword') });
+    g.hp = maxHp(g);
+    return g;
+  });
+  const [boss] = crowd(1, 10, 10);
+  const [low, high] = PARAGON.boost.range;
+  eq(paragonBoost(boss, crowd(1, 1, 0)), low, 'против новичка — как есть');
+  const few = paragonBoost(boss, crowd(6, 9, 8)), many = paragonBoost(boss, crowd(12, 9, 8));
+  ok(few > low && many > few && many < few * 2, few + ' ' + many);
+  ok(paragonBoost(boss, crowd(6, 12, 12)) > few, 'сильнее толпа — больше множитель');
+  const [star] = crowd(1, 15, 30), boost = paragonBoost(star, crowd(12, 9, 8));
+  ok(boost < many, 'сильному парагону прибавка меньше');
+  ok(boost * ratingOf(star) > many * ratingOf(boss), 'но вместе с прибавкой он всё равно сильнее слабого');
+  const hurt = crowd(6, 9, 8);
+  for (const g of hurt) g.hp /= 2;
+  ok(paragonBoost(boss, hurt) < few, 'раненые слабее');
+  eq(paragonBoost(boss, crowd(40, 60, 90)), high);
+});
+
+test('испытание парагона: сети его не берут, здоровье и урон — под силу толпы', () => {
   const g = game({ mode: null });
-  const [a, b] = join(g, 'A', 'B', 'C');
+  const [a, b, c] = join(g, 'A', 'B', 'C');
+  for (const v of [b, c]) {
+    Object.assign(v, { level: 15, str: 25, vit: 25, weapon: weapon('sword') });
+    v.hp = maxHp(v);
+  }
   a.level = PARAGON.level;
   a.fights = PARAGON.fights;
   a.str = 5;
@@ -1851,7 +1876,9 @@ test('испытание парагона: сети его не берут, зд
   g.open();
   g.next();
   eq(g.boss, a);
-  ok(Math.abs(damageOf(a) - dmg * PARAGON.boost) < 1e-9 && Math.abs(maxHp(a) - hp * PARAGON.boost) < 1e-9);
+  const boost = a.might;
+  ok(boost > 1, 'множитель ' + boost);
+  ok(Math.abs(damageOf(a) - dmg * boost) < 1e-9 && Math.abs(maxHp(a) - hp * boost) < 1e-9);
   eq([critOf(a), attackEvery(a)], [crit, every], 'ловкость не меняется');
   ok(Math.abs(a.hp - maxHp(a)) < 1e-9);
   g.random = () => 0.99;

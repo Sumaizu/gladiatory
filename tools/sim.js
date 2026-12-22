@@ -63,7 +63,7 @@ function battle(specs, { mode = 'ffa', seed = 1, death = 0, boss = -1 } = {}) {
     game.feed('P' + i, 'трен', { login: 'p' + i });
     const g = game.members.get('p' + i);
     Object.assign(g, kit(spec, random));
-    if (i === boss) Object.assign(g, { level: 10, fights: 30 });
+    if (i === boss) Object.assign(g, spec.early ? { fights: 15, streak: 9 } : { level: 10, fights: 30 });
     g.hp = maxHp(g);
   });
   const hp = new Map();
@@ -317,6 +317,31 @@ const EXPERIMENTS = {
         return stood / n;
       });
       out.push(pad(type, 12) + row.map((x) => pad(pct(x), 11)).join('') + pct(row.reduce((a, b) => a + b, 0) / row.length));
+    }
+    return out;
+  },
+  // испытание парагона по его силе: сильный должен выстоять, слабый — нет, какая бы ни была толпа
+  bosses() {
+    const W = { level: 3, rarity: 'common' }, M = { level: 6, rarity: 'mythic', armor: 'common', sharp: 2 }, S = { level: 9, rarity: 'epic', armor: 'rare', sharp: 4 },
+      T = { level: 10, rarity: 'legendary', armor: 'divine', sharp: 6 };
+    const crowds = [];
+    for (const [name, set] of [['слаб', [W]], ['смесь', [W, M, S]], ['сил', [M, S, S]], ['топ', [S, T, T]]]) for (const n of [3, 6, 10, 15]) crowds.push([name, set, n]);
+    const bosses = { слабый: { level: 10, rarity: 'rare', armor: 'common' }, обычный: { level: 10, rarity: 'epic', armor: 'rare', sharp: 3 },
+      хороший: { level: 10, rarity: 'legendary', armor: 'epic', sharp: 4 }, крепкий: { level: 11, rarity: 'legendary', armor: 'legendary', sharp: 6 },
+      досрочный: { level: 8, rarity: 'divine', armor: 'divine', sharp: 6, early: true } };
+    const out = ['', 'Испытание парагона по его силе: выстоял ли он (среднее — без трёх слабых)', pad('', 12) + crowds.map(([a, , n]) => pad(a + n, 8)).join('') + 'среднее'];
+    for (const [name, boss] of Object.entries(bosses)) {
+      const row = crowds.map(([, set, n]) => {
+        let stood = 0;
+        const fights = 84;
+        for (let i = 0; i < fights; i++) {
+          const specs = [real(Object.assign({ weapon: TYPES[i % 7], build: BUILDS['сил 2:1:1'] }, boss), i >> 3),
+            ...Array.from({ length: n }, (_, k) => real(Object.assign({ weapon: TYPES[(k + i * 3) % 7], build: BUILDS.поровну }, set[(k + i) % set.length]), k))];
+          if (battle(specs, { mode: null, seed: 3000 + i * 11 + n, boss: 0 }).rows[0].fate === 'fight') stood++;
+        }
+        return stood / fights;
+      });
+      out.push(pad(name, 12) + row.map((x) => pad(pct(x), 8)).join('') + pct(row.slice(1).reduce((a, b) => a + b, 0) / (row.length - 1)));
     }
     return out;
   },
